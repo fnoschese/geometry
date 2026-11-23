@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Transformation Language</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: sticky status bar + numbered step buttons; one screen at a time, reading card then check questions */
+:root{
+  --bg:#f7f5fb; --card:#ffffff; --fg:#1f1830; --muted:#5f5872; --line:#ddd6ea;
+  --purple:#4b2e83; --purple-soft:#e9e1f7; --gold:#b08a12; --gold-soft:#fbf1d0;
+  --ok:#1f7a3f; --ok-bg:#c9efd6; --ok-soft:#e6f7ec; --bad:#a3262a; --bad-bg:#f7d2d3;
+  --grid:#e4dfee; --axis:#6b6280; --pre-fill:rgba(75,46,131,.28); --pre-stroke:#4b2e83;
+  --img-fill:rgba(201,162,39,.30); --img-stroke:#8a6a00; --img2-stroke:#1d6b8f; --img2-fill:rgba(29,107,143,.22);
+  --f-head:"Space Grotesk",system-ui,sans-serif; --f-body:"Atkinson Hyperlegible",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#15121c; --card:#1f1a29; --fg:#ece8f4; --muted:#aaa2bd; --line:#3a3349;
+  --purple:#b9a2ef; --purple-soft:#2e2445; --gold:#e3c25a; --gold-soft:#3a3018;
+  --ok:#7fdc9d; --ok-bg:#1f4a2e; --ok-soft:#183324; --bad:#f39a9d; --bad-bg:#4d2224;
+  --grid:#332c42; --axis:#9a91b0; --pre-fill:rgba(185,162,239,.30); --pre-stroke:#c7b4f5;
+  --img-fill:rgba(227,194,90,.28); --img-stroke:#e3c25a; --img2-stroke:#6cc4ea; --img2-fill:rgba(108,196,234,.22);
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#15121c; --card:#1f1a29; --fg:#ece8f4; --muted:#aaa2bd; --line:#3a3349;
+  --purple:#b9a2ef; --purple-soft:#2e2445; --gold:#e3c25a; --gold-soft:#3a3018;
+  --ok:#7fdc9d; --ok-bg:#1f4a2e; --ok-soft:#183324; --bad:#f39a9d; --bad-bg:#4d2224;
+  --grid:#332c42; --axis:#9a91b0; --pre-fill:rgba(185,162,239,.30); --pre-stroke:#c7b4f5;
+  --img-fill:rgba(227,194,90,.28); --img-stroke:#e3c25a; --img2-stroke:#6cc4ea; --img2-fill:rgba(108,196,234,.22);
+  color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:18px;line-height:1.5}
+.wrap{max-width:900px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:12px 48px}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--card)}
+header.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--card);border-bottom:1px solid var(--line)}
+.bar .wrap{padding-block:10px}
+.stats{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center}
+.stats label{font-weight:700}
+#name{font:inherit;padding:6px 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);width:min(220px,100%)}
+.stat{font-variant-numeric:tabular-nums;color:var(--muted)}
+.stat b{color:var(--fg)}
+.steps{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.steps button{font:700 16px var(--f-head);min-width:40px;height:40px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--fg);cursor:pointer}
+.steps button.s-green{background:var(--ok);border-color:var(--ok);color:var(--card)}
+.steps button.s-lgreen{background:var(--ok-bg);border-color:var(--ok)}
+.steps button.s-red{background:var(--bad-bg);border-color:var(--bad)}
+.steps button.cur{outline:3px solid var(--purple);outline-offset:2px}
+.steps button:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+h1,h2,h3{font-family:var(--f-head);text-wrap:balance;line-height:1.2}
+h1{font-size:1.15rem;margin:0;color:var(--purple)}
+h2{font-size:1.6rem;margin:18px 0 6px}
+.kicker{font:700 .8rem var(--f-head);letter-spacing:.08em;text-transform:uppercase;color:var(--gold)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin:14px 0}
+.read p{margin:.5em 0}
+.nw{white-space:nowrap}
+sub{font-size:.72em}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:520px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:var(--f-head);color:var(--muted);font-size:.9rem}
+.minis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-top:10px}
+.minis figure{margin:0;text-align:center}
+.minis figcaption{font-weight:700;margin-top:4px}
+.fig{display:flex;justify-content:center}
+.fig svg{width:100%;max-width:340px;height:auto}
+.minis svg{max-width:220px}
+.legend{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;font-size:.9rem;color:var(--muted);margin-top:4px}
+.sw{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:4px}
+.q{border-top:3px solid var(--purple)}
+.q.done{border-top-color:var(--ok)}
+.qhead{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.qnum{font:700 1rem var(--f-head);color:var(--purple)}
+.lvl{font:700 .75rem var(--f-head);letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:99px;border:1.5px solid var(--line)}
+.qbody{display:grid;grid-template-columns:1fr;gap:12px}
+@media(min-width:720px){.qbody.has-fig{grid-template-columns:1fr 320px;align-items:start}}
+.qbody>*{min-width:0}
+.opts{display:grid;gap:8px;margin:10px 0}
+.opt{display:flex;gap:10px;align-items:center;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;cursor:pointer;background:var(--bg)}
+.opt input{width:20px;height:20px;accent-color:var(--purple);flex:none}
+.opt.sel{border-color:var(--purple);background:var(--purple-soft)}
+.row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:8px 0}
+.row .lab{min-width:130px;font-weight:700}
+select,input.num{font:inherit;padding:6px 8px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);max-width:100%}
+input.num{width:80px;text-align:center}
+.coord{white-space:nowrap;font-size:1.1rem}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.btn{font:700 16px var(--f-head);padding:10px 18px;border-radius:10px;border:none;background:var(--purple);color:var(--card);cursor:pointer}
+.btn.ghost{background:transparent;color:var(--purple);border:1.5px solid var(--purple)}
+.fb{margin-top:10px;padding:10px 14px;border-radius:10px;display:none}
+.fb.ok{display:block;background:var(--ok-soft);border-left:5px solid var(--ok)}
+.fb.bad{display:block;background:var(--bad-bg);border-left:5px solid var(--bad)}
+.steps-list{padding-left:1.3em}
+.steps-list li{margin:.35em 0}
+.why{background:var(--gold-soft);border-radius:10px;padding:10px 14px;margin-top:8px}
+.nav{display:flex;justify-content:space-between;gap:10px;margin-top:20px}
+.res-table{min-width:0}.res-table td:last-child{font-weight:700;text-align:right}
+.big{font:700 2rem var(--f-head);color:var(--purple)}
+.res-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.confirm{display:none;margin-top:10px}
+svg text{font-family:var(--f-body)}
+.g-line{stroke:var(--grid);stroke-width:1}
+.g-axis{stroke:var(--axis);stroke-width:1.6}
+.g-tick{fill:var(--muted);font-size:9px}
+.pre{fill:var(--pre-fill);stroke:var(--pre-stroke);stroke-width:2}
+.img{fill:var(--img-fill);stroke:var(--img-stroke);stroke-width:2;stroke-dasharray:6 3}
+.img2{fill:var(--img2-fill);stroke:var(--img2-stroke);stroke-width:2;stroke-dasharray:2 3}
+.vlab{fill:var(--fg);font-size:12px;font-weight:700}
+.rline{stroke:var(--bad);stroke-width:2;stroke-dasharray:7 4}
+.rlab{fill:var(--bad);font-size:11px;font-weight:700}
+.vec{stroke:var(--ok);stroke-width:2.2;fill:none}
+.vhead{fill:var(--ok)}
+.dot{fill:var(--fg)}
+.cdot{fill:var(--bad)}
+@media (prefers-reduced-motion:no-preference){.fb{animation:pop .18s ease-out}@keyframes pop{from{transform:translateY(-3px);opacity:.4}to{transform:none;opacity:1}}}
+</style>
+</head><body>
+
+<header class="bar"><div class="wrap">
+  <div class="stats">
+    <h1>Transformation Language</h1>
+    <span><label for="name">Name:</label> <input id="name" autocomplete="off" placeholder="First and last name"></span>
+    <span class="stat">Completion: <b id="stComp">0%</b></span>
+  </div>
+  <div class="steps" id="steps" aria-label="Lesson screens"></div>
+</div></header>
+
+<main class="wrap" id="main"></main>
+
+<script>
+(function(){
+"use strict";
+/* ---------- grid drawing ---------- */
+function L(x0,y0,s){s=s||1;return [[x0,y0],[x0+2*s,y0],[x0+2*s,y0+s],[x0+s,y0+s],[x0+s,y0+3*s],[x0,y0+3*s]];}
+function grid(o){
+  var min=o.min!=null?o.min:-6,max=o.max!=null?o.max:6,c=o.cell||22,pad=16,N=max-min,W=N*c+2*pad;
+  var X=function(x){return pad+(x-min)*c},Y=function(y){return pad+(max-y)*c};
+  var s='<svg viewBox="0 0 '+W+' '+W+'" role="img" aria-label="'+(o.alt||'coordinate grid')+'">';
+  s+='<defs><marker id="ah'+(++grid.n)+'" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="vhead" d="M0,0 L10,5 L0,10 z"/></marker></defs>';
+  for(var i=min;i<=max;i++){s+='<line class="g-line" x1="'+X(i)+'" y1="'+Y(min)+'" x2="'+X(i)+'" y2="'+Y(max)+'"/><line class="g-line" x1="'+X(min)+'" y1="'+Y(i)+'" x2="'+X(max)+'" y2="'+Y(i)+'"/>';}
+  if(min<0&&max>0){
+    s+='<line class="g-axis" x1="'+X(min)+'" y1="'+Y(0)+'" x2="'+X(max)+'" y2="'+Y(0)+'"/><line class="g-axis" x1="'+X(0)+'" y1="'+Y(min)+'" x2="'+X(0)+'" y2="'+Y(max)+'"/>';
+    s+='<text class="g-tick" x="'+(X(max)-4)+'" y="'+(Y(0)-4)+'" text-anchor="end">x</text><text class="g-tick" x="'+(X(0)+5)+'" y="'+(Y(max)+9)+'">y</text>';
+    if(!o.noTicks){for(var t=min+1;t<max;t++){if(t===0||t%2)continue;
+      s+='<text class="g-tick" x="'+X(t)+'" y="'+(Y(0)+11)+'" text-anchor="middle">'+t+'</text>';
+      s+='<text class="g-tick" x="'+(X(0)-4)+'" y="'+(Y(t)+3)+'" text-anchor="end">'+t+'</text>';}}
+  }
+  (o.lines||[]).forEach(function(l){
+    var a,b,lx,ly;
+    if(l.h!=null){a=[min,l.h];b=[max,l.h];lx=X(min)+3;ly=Y(l.h)-4;}
+    else if(l.v!=null){a=[l.v,min];b=[l.v,max];lx=X(l.v)+4;ly=Y(max)+11;}
+    else {a=[min,min];b=[max,max];lx=X(max)-30;ly=Y(max)+24;}
+    s+='<line class="rline" x1="'+X(a[0])+'" y1="'+Y(a[1])+'" x2="'+X(b[0])+'" y2="'+Y(b[1])+'"/>';
+    if(l.label)s+='<text class="rlab" x="'+lx+'" y="'+ly+'">'+l.label+'</text>';
+  });
+  (o.shapes||[]).forEach(function(sh){
+    s+='<polygon class="'+(sh.cls||'pre')+'" points="'+sh.pts.map(function(p){return X(p[0])+','+Y(p[1])}).join(' ')+'"/>';
+    if(sh.labels){var cx=0,cy=0;sh.pts.forEach(function(p){cx+=p[0];cy+=p[1]});cx/=sh.pts.length;cy/=sh.pts.length;
+      sh.pts.forEach(function(p,k){if(!sh.labels[k])return;var dx=p[0]-cx,dy=p[1]-cy,m=Math.hypot(dx,dy)||1;
+        s+='<text class="vlab" text-anchor="middle" x="'+(X(p[0])+dx/m*12)+'" y="'+(Y(p[1])-dy/m*12+4)+'">'+sh.labels[k]+'</text>';});}
+  });
+  (o.vecs||[]).forEach(function(v){s+='<line class="vec" x1="'+X(v[0][0])+'" y1="'+Y(v[0][1])+'" x2="'+X(v[1][0])+'" y2="'+Y(v[1][1])+'" marker-end="url(#ah'+grid.n+')"/>';});
+  (o.pts||[]).forEach(function(p){s+='<circle class="'+(p.center?'cdot':'dot')+'" cx="'+X(p.x)+'" cy="'+Y(p.y)+'" r="'+(p.center?4.5:3.5)+'"/>';
+    if(p.label)s+='<text class="vlab" x="'+(X(p.x)+(p.dx||6))+'" y="'+(Y(p.y)+(p.dy||-6))+'">'+p.label+'</text>';});
+  return s+'</svg>';
+}
+grid.n=0;
+function map(pts,f){return pts.map(function(p){return f(p[0],p[1])});}
+var LEG_PI='<div class="legend"><span><span class="sw" style="background:var(--pre-fill);border:2px solid var(--pre-stroke)"></span>pre-image</span><span><span class="sw" style="background:var(--img-fill);border:2px dashed var(--img-stroke)"></span>image</span></div>';
+function fig(o,leg){return '<div><div class="fig">'+grid(o)+'</div>'+(leg===false?'':LEG_PI)+'</div>';}
+
+/* ---------- notation helpers ---------- */
+var M='<span class="nw">', E='</span>';
+function T(a,b){return M+'<i>T</i><sub>'+a+', '+b+'</sub>'+E}
+function r(l){return M+'<i>r</i><sub>'+l+'</sub>'+E}
+function R(t,c){return M+'<i>R</i><sub>'+(c?c+', ':'')+t+'</sub>'+E}
+function D(k,c){return M+'<i>D</i><sub>'+(c?c+', ':'')+k+'</sub>'+E}
+function pt(x,y){return M+'('+x+', '+y+')'+E}
+function nm(s){return s.replace(/-/g,'−')}
+
+/* ---------- figures used in the lesson ---------- */
+var Ltr=L(-3,-3), Lrf=L(-3,-1), Lro=L(1,0), Ldi=L(-3,-3);
+var minis=[
+ {cap:'Translation',o:{min:-4,max:4,cell:20,noTicks:true,shapes:[{pts:Ltr},{pts:map(Ltr,function(x,y){return[x+4,y+2]}),cls:'img'}],vecs:[[[-3,-3],[1,-1]]],alt:'L shape slid up and right'}},
+ {cap:'Reflection',o:{min:-4,max:4,cell:20,noTicks:true,lines:[{v:0}],shapes:[{pts:Lrf},{pts:map(Lrf,function(x,y){return[-x,y]}),cls:'img'}],alt:'L shape flipped over the y-axis'}},
+ {cap:'Rotation',o:{min:-4,max:4,cell:20,noTicks:true,shapes:[{pts:Lro},{pts:map(Lro,function(x,y){return[-y,x]}),cls:'img'}],pts:[{x:0,y:0,center:true}],alt:'L shape turned 90 degrees counterclockwise about the origin'}},
+ {cap:'Dilation',o:{min:-4,max:4,cell:20,noTicks:true,shapes:[{pts:map(Ldi,function(x,y){return[-3+2*(x+3),-3+2*(y+3)]}),cls:'img'},{pts:[[-3,-3],[-2,-3],[-2,-2.5],[-2.5,-2.5],[-2.5,-1.5],[-3,-1.5]]}],pts:[{x:-3,y:-3,center:true}],alt:'small L shape stretched to twice its size from a corner point'}}
+];
+// scaled pre-image for dilation mini: use half-size L so the image is 2x
+minis[3].o.shapes[1].pts=[[-3,-3],[-2,-3],[-2,-2.5],[-2.5,-2.5],[-2.5,-1.5],[-3,-1.5]];
+minis[3].o.shapes[0].pts=map(minis[3].o.shapes[1].pts,function(x,y){return[-3+2*(x+3),-3+2*(y+3)]});
+
+var tri5=[[-5,1],[-3,4],[-1,1]], tri5i=map(tri5,function(x,y){return[x+6,y-3]});
+var triQ5=[[2,3],[4,5],[5,2]], triQ5i=map(triQ5,function(x,y){return[x-5,y-2]});
+var Lp=L(1,1), Ls=[[1,1],[3,1],[3,2],[2,2],[2,4],[1,4]];
+var dTri=[[1,1],[3,1],[1,2]], dTriI=map(dTri,function(x,y){return[2*x,2*y]});
+var t4=[[-3,4],[-1,5],[0,3]], t4i=map(t4,function(x,y){return[x,2-y]});
+var t6=[[1,2],[4,3],[2,5]], t6i=map(t6,function(x,y){return[-x,y-4]});
+var q16=[[1,6],[2,7],[3,6],[2,4]], q16i=map(q16,function(x,y){return[x+4,y-3]});
+
+/* ---------- screens ---------- */
+var S=[];
+S.push({title:'Golf debrief',read:
+ '<div class="kicker">Start here</div><h2>From Golf to precise language</h2>'+
+ '<p>In Transformation Golf you moved a figure, the <b>pre-image</b>, onto a target, the <b>image</b>. Every tool needed settings before it would move. Those settings are exactly what you must state to describe a transformation precisely.</p>'+
+ '<div class="minis">'+minis.map(function(m){return '<figure><div class="fig">'+grid(m.o)+'</div><figcaption>'+m.cap+'</figcaption></figure>'}).join('')+'</div>'+LEG_PI+
+ '<div class="tbl"><table><thead><tr><th>Transformation</th><th>What it does</th><th>You must state</th></tr></thead><tbody>'+
+ '<tr><td><b>Translation</b></td><td>Slides every point the same distance in the same direction</td><td>The <b>vector</b>: how far left or right, and how far up or down</td></tr>'+
+ '<tr><td><b>Reflection</b></td><td>Flips the figure over a line</td><td>The <b>line of reflection</b></td></tr>'+
+ '<tr><td><b>Rotation</b></td><td>Turns the figure around a point</td><td>The <b>center</b>, the <b>angle</b>, and the <b>direction</b> (counterclockwise is positive)</td></tr>'+
+ '<tr><td><b>Dilation</b></td><td>Stretches or shrinks the figure from a point</td><td>The <b>center</b> and the <b>scale factor</b></td></tr>'+
+ '</tbody></table></div>',
+ qs:[
+  {type:'match',prompt:'Pick the settings each transformation needs.',rows:[
+    ['Translation','a vector'],['Reflection','a line of reflection'],['Rotation','a center, an angle, and a direction'],['Dilation','a center and a scale factor']],
+   choices:['a vector','a line of reflection','a center, an angle, and a direction','a center and a scale factor','a scale factor only','an angle only'],
+   hint:'Look back at the "You must state" column. A rotation needs three things.',
+   exp:'These are the same settings the Golf tools asked you for.'},
+  {type:'mc',prompt:'Kayla describes a move as "Rotate the triangle 90°." What is missing from her description?',
+   opts:['The center and the direction','The scale factor','The line of reflection','Nothing. It is complete.'],ans:0,
+   hint:'A rotation needs a center, an angle, and a direction. Which of those did Kayla give?',
+   exp:'Kayla gave only the angle. "Rotate 90° counterclockwise about the origin" is complete.'}
+ ]});
+
+S.push({title:'Prime notation',read:
+ '<div class="kicker">Vocabulary</div><h2>Pre-image, image, and prime notation</h2>'+
+ '<p>The <b>pre-image</b> is the original figure. The <b>image</b> is the result. We label image points with a prime mark: '+M+'<i>A</i> → <i>A</i>′'+E+' is read "A maps to A prime."</p>'+
+ '<p>After a second transformation, the image gets two primes: '+M+'<i>A</i>′ → <i>A</i>″'+E+' ("A double prime").</p>'+
+ '<p>Corresponding parts keep their letters: side '+M+'<i>AB</i>'+E+' matches side '+M+'<i>A</i>′<i>B</i>′'+E+', and '+M+'∠<i>B</i>'+E+' matches '+M+'∠<i>B</i>′'+E+'.</p>'+
+ fig({shapes:[{pts:tri5,labels:['A','B','C']},{pts:tri5i,cls:'img',labels:['A′','B′','C′']}],alt:'triangle ABC and its image A prime B prime C prime'}),
+ qs:[
+  {type:'mc',prompt:'△<i>PQR</i> is reflected, and then that image is rotated. What is the label of the final image of point <i>Q</i>?',
+   opts:['<i>Q</i>','<i>Q</i>′','<i>Q</i>″','<i>Q</i>‴'],ans:2,hint:'One prime for each transformation.',exp:'Two transformations, so two primes: <i>Q</i>″.'},
+  {type:'mc',prompt:'△<i>ABC</i> maps to △<i>A</i>′<i>B</i>′<i>C</i>′. Which side of the image corresponds to side <i>BC</i>?',
+   opts:[M+'<i>B</i>′<i>C</i>′'+E,M+'<i>A</i>′<i>C</i>′'+E,M+'<i>A</i>′<i>B</i>′'+E,M+'<i>BC</i>′'+E],ans:0,hint:'Corresponding parts keep the same letters.',exp:'Same letters, with primes: '+M+'<i>B</i>′<i>C</i>′'+E+'.'}
+ ]});
+
+S.push({title:'What never changes',read:
+ '<div class="kicker">Properties</div><h2>What stays the same?</h2>'+
+ '<p>Translations, reflections, and rotations are <b>rigid motions</b>. They keep every <b>length</b> and every <b>angle measure</b> the same, so the image is <b>congruent</b> to the pre-image (≅).</p>'+
+ '<p>A <b>dilation</b> keeps every angle measure the same, but it multiplies every length by the scale factor <i>k</i>. The image is <b>similar</b> to the pre-image (~): same shape, different size.</p>'+
+ '<p>That is why the Golf question "What will NEVER change?" had one answer: the <b>angle measures</b>. Lengths changed whenever you dilated.</p>'+
+ '<div class="tbl"><table><thead><tr><th></th><th>Lengths</th><th>Angle measures</th><th>Image is…</th></tr></thead><tbody>'+
+ '<tr><td><b>Rigid motion</b> (translation, reflection, rotation)</td><td>Same</td><td>Same</td><td>Congruent</td></tr>'+
+ '<tr><td><b>Dilation</b> by scale factor <i>k</i></td><td>Multiplied by <i>k</i></td><td>Same</td><td>Similar</td></tr></tbody></table></div>',
+ qs:[
+  {type:'num',prompt:'△<i>ABC</i> is rotated 90° about the origin. '+M+'<i>AB</i> = 6'+E+' and '+M+'m∠<i>B</i> = 50°'+E+'. Find the image measures.',
+   fields:[['<i>A</i>′<i>B</i>′ =',6,''],['m∠<i>B</i>′ =',50,'°']],hint:'A rotation is a rigid motion. What does a rigid motion keep the same?',exp:'A rotation keeps lengths and angle measures: '+M+'<i>A</i>′<i>B</i>′ = 6'+E+' and '+M+'m∠<i>B</i>′ = 50°'+E+'.'},
+  {type:'num',prompt:'Now △<i>ABC</i> is dilated by a scale factor of '+M+'<sup>1</sup>⁄<sub>2</sub>'+E+'. Again '+M+'<i>AB</i> = 6'+E+' and '+M+'m∠<i>B</i> = 50°'+E+'.',
+   fields:[['<i>A</i>′<i>B</i>′ =',3,''],['m∠<i>B</i>′ =',50,'°']],hint:'Lengths get multiplied by the scale factor. Angles do not change.',exp:'Length: '+M+'6 · ½ = 3'+E+'. Angle measures never change, so '+M+'m∠<i>B</i>′ = 50°'+E+'.'},
+  {type:'mc',prompt:'Which transformation does <b>not</b> always produce an image congruent to the pre-image?',
+   opts:['Dilation','Translation','Reflection','Rotation'],ans:0,hint:'Which one can change the size?',exp:'A dilation changes lengths (unless <i>k</i> = 1), so its image is similar, not congruent.'}
+ ]});
+
+S.push({title:'Notation',read:
+ '<div class="kicker">Notation</div><h2>Writing transformations in symbols</h2>'+
+ '<div class="tbl"><table><thead><tr><th>Transformation</th><th>Notation</th><th>Example</th></tr></thead><tbody>'+
+ '<tr><td><b>Translation</b></td><td>'+T('<i>a</i>','<i>b</i>')+' or '+M+'(<i>x</i>, <i>y</i>) → (<i>x</i> + <i>a</i>, <i>y</i> + <i>b</i>)'+E+'<br><i>a</i>: right (+) or left (−)<br><i>b</i>: up (+) or down (−)</td><td>'+T('−4','2')+' moves 4 left and 2 up.<br>Same as '+M+'(<i>x</i>, <i>y</i>) → (<i>x</i> − 4, <i>y</i> + 2)'+E+'</td></tr>'+
+ '<tr><td><b>Reflection</b></td><td>'+r('line')+'</td><td>'+r('x-axis')+', '+r('y-axis')+', '+r('y = x')+', '+r('y = 1')+'</td></tr>'+
+ '<tr><td><b>Rotation</b></td><td>'+R('θ')+' about the origin<br>'+R('θ','P')+' about point <i>P</i><br>Positive θ: counterclockwise<br>Negative θ: clockwise</td><td>'+R('90°')+' turns 90° counterclockwise about the origin.<br>'+R('−90°')+' turns 90° clockwise.</td></tr>'+
+ '<tr><td><b>Dilation</b></td><td>'+D('<i>k</i>')+' centered at the origin<br>'+D('<i>k</i>','P')+' centered at point <i>P</i></td><td>'+D('3')+' triples every distance from the origin.</td></tr>'+
+ '</tbody></table></div>',
+ qs:[
+  {type:'match',prompt:'Match each notation to its meaning.',rows:[
+    [T('−3','5'),'3 units left and 5 units up'],[R('−90°'),'rotate 90° clockwise about the origin'],[r('y = x'),'reflect over the line y = x'],[D('2'),'dilate by scale factor 2, centered at the origin']],
+   choices:['3 units left and 5 units up','5 units left and 3 units up','3 units right and 5 units down','rotate 90° clockwise about the origin','rotate 90° counterclockwise about the origin','reflect over the line y = x','dilate by scale factor 2, centered at the origin'],
+   hint:'Translation: first number is left/right. Rotation: a negative angle means clockwise.',exp:'Nice. Keep this table handy for the rest of the unit.'},
+  {type:'num',prompt:'The rule '+M+'(<i>x</i>, <i>y</i>) → (<i>x</i> − 2, <i>y</i> + 7)'+E+' is the translation '+T('<i>a</i>','<i>b</i>')+'. Find <i>a</i> and <i>b</i>.',
+   fields:[['<i>a</i> =',-2,''],['<i>b</i> =',7,'']],hint:'Subtracting 2 from <i>x</i> is the same as adding −2.',exp:M+'<i>x</i> − 2 = <i>x</i> + (−2)'+E+', so the translation is '+T('−2','7')+': 2 left and 7 up.'}
+ ]});
+
+S.push({title:'Worked example',read:
+ '<div class="kicker">Worked example</div><h2>Describe a translation</h2>'+
+ '<div class="qbody has-fig"><div><p>What translation maps △<i>ABC</i> onto △<i>A</i>′<i>B</i>′<i>C</i>′?</p><ol class="steps-list">'+
+ '<li>Pick one point and its image: '+M+'<i>A</i>'+pt(-5,1).replace(M,'')+' → <i>A</i>′'+pt(1,-2).replace(M,'')+E+'.</li>'+
+ '<li>Count across: <i>x</i> goes from −5 to 1, which is <b>6 right</b>, so '+M+'<i>a</i> = 6'+E+'.</li>'+
+ '<li>Count up or down: <i>y</i> goes from 1 to −2, which is <b>3 down</b>, so '+M+'<i>b</i> = −3'+E+'.</li>'+
+ '<li>Check another point: '+M+'<i>B</i>(−3, 4) → (−3 + 6, 4 − 3) = (3, 1)'+E+'. That is <i>B</i>′. ✓</li>'+
+ '<li>Write it both ways: '+T('6','−3')+' or '+M+'(<i>x</i>, <i>y</i>) → (<i>x</i> + 6, <i>y</i> − 3)'+E+'.</li></ol>'+
+ '<div class="why"><b>Why check a second point?</b> A translation moves <i>every</i> point by the same vector. If a second point does not move the same way, the transformation is not a translation (or you counted wrong).</div></div>'+
+ fig({shapes:[{pts:tri5,labels:['A','B','C']},{pts:tri5i,cls:'img',labels:['A′','B′','C′']}],vecs:[[[-5,1],[1,-2]]],alt:'triangle ABC translated 6 right and 3 down, with vector from A to A prime'})+'</div>',
+ qs:[
+  {type:'num',fig:{shapes:[{pts:triQ5,labels:['D','E','F']},{pts:triQ5i,cls:'img',labels:['D′','E′','F′']}],alt:'triangle DEF and its translated image'},
+   prompt:'Your turn. What translation maps △<i>DEF</i> onto △<i>D</i>′<i>E</i>′<i>F</i>′? Write it as '+T('<i>a</i>','<i>b</i>')+'.',
+   fields:[['<i>a</i> =',-5,''],['<i>b</i> =',-2,'']],hint:'Follow one point, like <i>D</i>(2, 3) to <i>D</i>′. Left and down are negative.',exp:M+'<i>D</i>(2, 3) → <i>D</i>′(−3, 1)'+E+': 5 left and 2 down, so '+T('−5','−2')+'. Check: '+M+'<i>F</i>(5, 2) → (0, 0)'+E+' ✓'}
+ ]});
+
+var Pc=[[2,1]];
+S.push({title:'Compositions',read:
+ '<div class="kicker">Compositions</div><h2>One transformation after another</h2>'+
+ '<p>A <b>composition</b> is a sequence of transformations. The symbol ∘ means "after," so read a composition from <b>right to left</b>.</p>'+
+ '<p>'+M+T('3','−2')+' ∘ '+r('x-axis')+E+' means: first reflect over the <i>x</i>-axis, <b>then</b> translate 3 right and 2 down.</p>'+
+ '<div class="qbody has-fig"><div>'+
+ '<p><b>Order 1:</b> '+M+T('3','−2')+' ∘ '+r('x-axis')+E+'<br>'+M+'<i>P</i>(2, 1) → <i>P</i>′(2, −1) → <i>P</i>″(5, −3)'+E+'</p>'+
+ '<p><b>Order 2:</b> '+M+r('x-axis')+' ∘ '+T('3','−2')+E+'<br>'+M+'<i>P</i>(2, 1) → (5, −1) → (5, 1)'+E+'</p>'+
+ '<div class="why">Different answers! Just like Carlos and Diya found in Golf, changing the order can change the image.</div></div>'+
+ '<div><div class="fig">'+grid({pts:[{x:2,y:1,label:'P',dx:-14},{x:2,y:-1,label:'P′',dx:-18,dy:4},{x:5,y:-3,label:'P″',dx:-6,dy:18}],vecs:[[[2,1],[2,-0.8]],[[2,-1],[4.85,-2.9]]],alt:'Order 1: point P reflected over the x-axis, then translated 3 right and 2 down'})+'</div><div class="legend">Order 1, step by step</div></div></div>',
+ qs:[
+  {type:'mc',prompt:'In '+M+r('y-axis')+' ∘ '+R('90°')+E+', which transformation happens <b>first</b>?',
+   opts:['The rotation of 90° counterclockwise about the origin','The reflection over the <i>y</i>-axis','They happen at the same time','It depends on the figure'],ans:0,hint:'Read right to left.',exp:'Read right to left: the rotation '+R('90°')+' is on the right, so it happens first.'},
+  {type:'num',fig:{pts:[{x:1,y:3,label:'A'}],alt:'point A at (1, 3)'},legend:false,prompt:'Point <i>A</i> is at '+pt(1,3)+'. Find <i>A</i>″ under '+M+T('−4','0')+' ∘ '+r('x-axis')+E+'.',
+   fields:[['<i>x</i> =',-3,''],['<i>y</i> =',-3,'']],coord:true,hint:'First reflect over the <i>x</i>-axis (the point flips to the other side of the <i>x</i>-axis). Then move 4 left.',exp:M+'<i>A</i>(1, 3) → <i>A</i>′(1, −3) → <i>A</i>″(−3, −3)'+E+'.'}
+ ]});
+
+S.push({title:'Practice',read:'<div class="kicker">Practice</div><h2>Name the transformation</h2><p>Each problem shows a pre-image and its image. Choose the precise description. The <b>mild</b> ones warm you up; <b>medium</b> ones look like Regents questions.</p>',
+ qs:[
+  {type:'mc',lvl:'Mild',fig:{shapes:[{pts:L(1,1)},{pts:map(L(1,1),function(x,y){return[-x,y]}),cls:'img'}],alt:'L shape in quadrant one and its mirror image in quadrant two'},
+   prompt:'Which transformation maps the pre-image onto the image?',opts:['Reflection over the <i>y</i>-axis','Reflection over the <i>x</i>-axis','Rotation of 180° about the origin','Translation 4 units left'],ans:0,
+   hint:'Is the image flipped? Which axis is it flipped over?',exp:'The image is a mirror image on the other side of the <i>y</i>-axis: '+r('y-axis')+'. A translation would not flip the L.'},
+  {type:'mc',lvl:'Mild',fig:{shapes:[{pts:Ls},{pts:map(Ls,function(x,y){return[-x,-y]}),cls:'img'}],alt:'L shape in quadrant one and its image in quadrant three'},
+   prompt:'Which transformation maps the pre-image onto the image?',opts:[R('180°'),r('x-axis'),r('y-axis'),r('y = x')],ans:0,
+   hint:'Reflections make a mirror image. Is this one a mirror image, or is the L just turned upside down?',exp:'The L is turned upside down but not mirrored, and every point '+M+'(<i>x</i>, <i>y</i>)'+E+' went to '+M+'(−<i>x</i>, −<i>y</i>)'+E+': '+R('180°')+'.'},
+  {type:'num',lvl:'Medium',fig:{shapes:[{pts:dTri},{pts:dTriI,cls:'img'}],pts:[{x:0,y:0,center:true}],alt:'small triangle and a larger triangle, center of dilation at the origin'},
+   prompt:'The image is a dilation of the pre-image centered at the origin. What is the scale factor <i>k</i>?',fields:[['<i>k</i> =',2,'']],
+   hint:'Compare the lengths of the bottom sides of the two triangles.',exp:'The bottom side grew from 2 units to 4 units, so '+M+'<i>k</i> = 2'+E+': '+D('2')+'. Also '+M+'(1, 1) → (2, 2)'+E+'.'},
+  {type:'mc',lvl:'Medium',fig:{shapes:[{pts:t4,labels:['A','B','C']},{pts:t4i,cls:'img',labels:['A′','B′','C′']}],alt:'triangle ABC above and its image below'},
+   prompt:'Which transformation maps △<i>ABC</i> onto △<i>A</i>′<i>B</i>′<i>C</i>′?',opts:[r('y = 1'),r('x = 1'),r('x-axis'),T('0','−6')],ans:0,
+   hint:'Each point and its image should be the same distance from the line of reflection. What horizontal line is halfway between <i>A</i>(−3, 4) and <i>A</i>′(−3, −2)?',
+   exp:'Halfway between '+M+'<i>y</i> = 4'+E+' and '+M+'<i>y</i> = −2'+E+' is '+M+'<i>y</i> = 1'+E+'. Check <i>B</i>: 5 is 4 above the line, and −3 is 4 below. A translation down 6 would move <i>B</i> to '+pt(-1,-1)+', not '+pt(-1,-3)+'.'}
+ ]});
+
+S.push({title:'Spicy',read:'<div class="kicker">Practice</div><h2>Spicy</h2><p>These take a closer look. Test each choice on one or two vertices before you decide.</p>',
+ qs:[
+  {type:'mc',lvl:'Spicy',fig:{shapes:[{pts:Ls},{pts:map(Ls,function(x,y){return[-y,x]}),cls:'img'}],pts:[{x:0,y:0,center:true}],alt:'L shape in quadrant one and its turned image in quadrant two'},
+   prompt:'Which transformation maps the pre-image onto the image?',opts:[R('90°'),R('−90°'),r('y = x'),r('y-axis')],ans:0,
+   hint:'Follow the corner at (1, 1). Where did it go? Is the image a mirror image?',exp:'The L is turned, not mirrored. Turning a quarter turn counterclockwise about the origin sends '+M+'(3, 1)'+E+' to '+M+'(−1, 3)'+E+': '+R('90°')+'.'},
+  {type:'mc',lvl:'Spicy',fig:{shapes:[{pts:t6,labels:['A','B','C']},{pts:t6i,cls:'img',labels:['D','E','F']}],alt:'triangle ABC in quadrant one and triangle DEF lower left'},
+   prompt:'Which sequence of rigid motions maps △<i>ABC</i> onto △<i>DEF</i>?',
+   opts:['A reflection over the <i>y</i>-axis, then a translation 4 units down','A translation 4 units down, then a reflection over the <i>x</i>-axis','A rotation of 90° counterclockwise about the origin','A reflection over the <i>x</i>-axis, then a translation 4 units left'],ans:0,
+   hint:'Try each choice on <i>A</i>(1, 2). Which one lands on <i>D</i>(−1, −2)? Then check <i>B</i>.',
+   exp:M+'<i>A</i>(1, 2) → (−1, 2) → (−1, −2) = <i>D</i>'+E+', and '+M+'<i>B</i>(4, 3) → (−4, 3) → (−4, −1) = <i>E</i>'+E+'. In notation: '+M+T('0','−4')+' ∘ '+r('y-axis')+E+'.'}
+ ]});
+
+S.push({title:'Exit ticket',read:'<div class="kicker">Exit ticket</div><h2>Show what you know</h2><p>Two problems. Try your best on the first attempt: your teacher will look at these results.</p>',
+ qs:[
+  {type:'num',fig:{min:-1,max:8,cell:30,shapes:[{pts:q16,labels:['E','F','G','H']},{pts:q16i,cls:'img',labels:['E′','F′','G′','H′']}],alt:'kite EFGH and its translated image'},
+   prompt:'Write the translation that maps <i>EFGH</i> onto <i>E</i>′<i>F</i>′<i>G</i>′<i>H</i>′ as '+T('<i>a</i>','<i>b</i>')+'.',fields:[['<i>a</i> =',4,''],['<i>b</i> =',-3,'']],
+   hint:'Follow one vertex, like <i>F</i>, to its image. Count across, then up or down.',exp:M+'<i>F</i>(2, 7) → <i>F</i>′(6, 4)'+E+': 4 right and 3 down. '+T('4','−3')+', or '+M+'(<i>x</i>, <i>y</i>) → (<i>x</i> + 4, <i>y</i> − 3)'+E+'.'},
+  {type:'num',fig:{pts:[{x:2,y:1,label:'P'}],alt:'point P at (2, 1)'},legend:false,
+   prompt:'Point <i>P</i> is at '+pt(2,1)+'. Find <i>P</i>″ under '+M+r('x-axis')+' ∘ '+T('0','3')+E+'.',fields:[['<i>x</i> =',2,''],['<i>y</i> =',-4,'']],coord:true,
+   hint:'Read right to left: translate first, then reflect.',exp:'Translate first: '+M+'<i>P</i>(2, 1) → <i>P</i>′(2, 4)'+E+'. Then reflect over the <i>x</i>-axis: '+M+'<i>P</i>″(2, −4)'+E+'.'}
+ ]});
+
+S.push({title:'Results',results:true});
+
+/* ---------- state ---------- */
+var KEY='transf-language-v1', st={name:'',start:Date.now(),cur:0,q:{}};
+try{var sv=JSON.parse(localStorage.getItem(KEY)||'null');if(sv&&sv.q)st=sv;}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
+var allQ=[];S.forEach(function(s,i){(s.qs||[]).forEach(function(q,j){q.id=i+'-'+j;allQ.push(q)})});
+function qs(id){return st.q[id]||(st.q[id]={tries:0,solved:false,first:null})}
+
+function screenStatus(s){
+  if(!s.qs)return'';var anyTry=false,allSolved=true,allFirst=true;
+  s.qs.forEach(function(q){var x=st.q[q.id];if(x&&x.tries)anyTry=true;if(!x||!x.solved)allSolved=false;if(!x||x.first!==true)allFirst=false;});
+  if(allSolved)return allFirst?'s-green':'s-lgreen';
+  return anyTry?'s-red':'';
+}
+function stats(){
+  var solved=0,tried=0,first=0;allQ.forEach(function(q){var x=st.q[q.id];if(!x)return;if(x.solved)solved++;if(x.tries){tried++;if(x.first)first++;}});
+  return {comp:Math.round(100*solved/allQ.length),acc:tried?Math.round(100*first/tried)+'%':'–',solved:solved,first:first,tried:tried};
+}
+function fmtTime(ms){var s=Math.floor(ms/1000),m=Math.floor(s/60),h=Math.floor(m/60);s%=60;m%=60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s).padStart(2,'0');}
+function updateBar(){
+  var x=stats();document.getElementById('stComp').textContent=x.comp+'%';
+  var b=document.getElementById('steps');b.innerHTML='';
+  S.forEach(function(s,i){var e=document.createElement('button');e.textContent=s.results?'✓':(i+1);e.title=s.title;e.setAttribute('aria-label',(s.results?'Results':'Screen '+(i+1))+': '+s.title);
+    e.className=screenStatus(s)+(i===st.cur?' cur':'');e.onclick=function(){go(i)};b.appendChild(e);});
+}
+
+var nameEl=document.getElementById('name');nameEl.value=st.name||'';
+nameEl.addEventListener('input',function(){st.name=nameEl.value;save();});
+
+/* ---------- render ---------- */
+function shuffleSeed(arr,seed){var a=arr.slice(),s=seed;for(var i=a.length-1;i>0;i--){s=(s*9301+49297)%233280;var j=Math.floor(s/233280*(i+1));var t=a[i];a[i]=a[j];a[j]=t;}return a;}
+function hash(str){var h=7;for(var i=0;i<str.length;i++)h=(h*31+str.charCodeAt(i))%100000;return h;}
+function qHTML(q,n){
+  var x=qs(q.id),h='<section class="card q'+(x.solved?' done':'')+'" id="q'+q.id+'"><div class="qhead"><span class="qnum">Question '+n+'</span>'+(q.lvl?'<span class="lvl">'+q.lvl+'</span>':'')+'</div>';
+  h+='<div class="qbody'+(q.fig?' has-fig':'')+'"><div><p>'+q.prompt+'</p>';
+  if(q.type==='mc'){
+    var order=shuffleSeed(q.opts.map(function(_,i){return i}),hash(q.id));
+    h+='<div class="opts" role="radiogroup">'+order.map(function(i){return '<label class="opt"><input type="radio" name="r'+q.id+'" value="'+i+'"><span>'+q.opts[i]+'</span></label>'}).join('')+'</div>';
+  }else if(q.type==='match'){
+    q.rows.forEach(function(row,k){
+      var ch=shuffleSeed(q.choices,hash(q.id)+k);
+      h+='<div class="row"><span class="lab">'+row[0]+'</span><select id="s'+q.id+'-'+k+'" aria-label="meaning"><option value="">choose…</option>'+ch.map(function(c){return '<option>'+c+'</option>'}).join('')+'</select></div>';});
+  }else if(q.type==='num'){
+    if(q.coord){h+='<div class="row coord"><span>(</span><input class="num" id="n'+q.id+'-0" inputmode="text" aria-label="x-coordinate"><span>,</span><input class="num" id="n'+q.id+'-1" inputmode="text" aria-label="y-coordinate"><span>)</span></div>';}
+    else q.fields.forEach(function(f,k){h+='<div class="row"><span class="nw">'+f[0]+'</span><input class="num" id="n'+q.id+'-'+k+'" inputmode="text" aria-label="answer"><span>'+f[2]+'</span></div>';});
+  }
+  h+='<div class="btns"><button class="btn" data-check="'+q.id+'">Check</button></div><div class="fb" id="fb'+q.id+'" aria-live="polite"></div></div>';
+  if(q.fig)h+=fig(q.fig,q.legend);
+  return h+'</div></section>';
+}
+function go(i){st.cur=i;save();render();window.scrollTo(0,0);}
+function render(){
+  var s=S[st.cur],m=document.getElementById('main'),h='';
+  if(s.results){h=resultsHTML();}
+  else{
+    h='<div class="card read">'+s.read+'</div>';
+    var base=0;for(var i=0;i<st.cur;i++)base+=(S[i].qs||[]).length;
+    (s.qs||[]).forEach(function(q,k){h+=qHTML(q,base+k+1)});
+  }
+  h+='<div class="nav">'+(st.cur>0?'<button class="btn ghost" id="prev">← Back</button>':'<span></span>')+(st.cur<S.length-1?'<button class="btn" id="next">Next →</button>':'<span></span>')+'</div>';
+  m.innerHTML=h;
+  var p=document.getElementById('prev'),n=document.getElementById('next');if(p)p.onclick=function(){go(st.cur-1)};if(n)n.onclick=function(){go(st.cur+1)};
+  m.querySelectorAll('.opt input').forEach(function(inp){inp.addEventListener('change',function(){inp.closest('.opts').querySelectorAll('.opt').forEach(function(o){o.classList.toggle('sel',o.contains(inp)&&inp.checked)})})});
+  m.querySelectorAll('[data-check]').forEach(function(b){b.onclick=function(){check(b.getAttribute('data-check'))}});
+  (s.qs||[]).forEach(function(q){var x=st.q[q.id];if(x&&x.solved){restore(q);showFb(q,true);}});
+  var rs=document.getElementById('restart');if(rs){rs.onclick=function(){document.getElementById('confirm').style.display='flex'};
+    document.getElementById('yes').onclick=function(){try{localStorage.removeItem(KEY)}catch(e){}st={name:'',start:Date.now(),cur:0,q:{}};nameEl.value='';updateBar();render();};
+    document.getElementById('no').onclick=function(){document.getElementById('confirm').style.display='none'};}
+  updateBar();
+}
+function parseNum(v){v=String(v).trim().replace(/[−–]/g,'-').replace(/\s+/g,'');if(v==='')return NaN;
+  if(/^-?\d+\/\d+$/.test(v)){var p=v.split('/');return +p[0]/+p[1];}return Number(v);}
+function getAnswer(q){
+  if(q.type==='mc'){var c=document.querySelector('input[name="r'+q.id+'"]:checked');return c?[+c.value]:null;}
+  if(q.type==='match'){var a=q.rows.map(function(_,k){return document.getElementById('s'+q.id+'-'+k).value});return a.some(function(v){return!v})?null:a;}
+  var n=q.fields.map(function(_,k){return parseNum(document.getElementById('n'+q.id+'-'+k).value)});return n.some(isNaN)?null:n;
+}
+function isRight(q,a){
+  if(q.type==='mc')return a[0]===q.ans;
+  if(q.type==='match')return q.rows.every(function(row,k){return a[k]===row[1]});
+  return q.fields.every(function(f,k){return Math.abs(a[k]-f[1])<1e-9});
+}
+function restore(q){var x=st.q[q.id];if(!x||!x.last)return;
+  if(q.type==='mc'){var el=document.querySelector('input[name="r'+q.id+'"][value="'+x.last[0]+'"]');if(el){el.checked=true;el.closest('.opt').classList.add('sel');}}
+  else if(q.type==='match')x.last.forEach(function(v,k){document.getElementById('s'+q.id+'-'+k).value=v});
+  else x.last.forEach(function(v,k){document.getElementById('n'+q.id+'-'+k).value=nm(String(v))});}
+function showFb(q,ok){var f=document.getElementById('fb'+q.id);
+  f.className='fb '+(ok?'ok':'bad');f.innerHTML=ok?'<b>Correct.</b> '+q.exp:'<b>Not yet.</b> '+q.hint+' Try again.';
+  document.getElementById('q'+q.id).classList.toggle('done',ok);}
+function check(id){
+  var q=allQ.filter(function(z){return z.id===id})[0],x=qs(id),a=getAnswer(q),f=document.getElementById('fb'+id);
+  if(!a){f.className='fb bad';f.innerHTML=q.type==='num'?'Enter a number in every box.':'Make a choice for every part first.';return;}
+  if(x.solved){showFb(q,true);return;}
+  var ok=isRight(q,a);x.tries++;if(x.first===null)x.first=ok;x.last=a;if(ok)x.solved=true;
+  save();showFb(q,ok);updateBar();
+}
+function resultsHTML(){
+  var x=stats(),rows='';
+  S.forEach(function(s,i){if(!s.qs)return;var c=screenStatus(s);
+    var txt=c==='s-green'?'Correct on first try':c==='s-lgreen'?'Correct after retrying':c==='s-red'?'Not finished':'Not started';
+    rows+='<tr><td>'+(i+1)+'. '+s.title+'</td><td>'+txt+'</td></tr>';});
+  return '<div class="card"><div class="kicker">Results</div><h2>'+(st.name?st.name.replace(/</g,'&lt;'):'Add your name at the top')+'</h2>'+
+   '<div class="res-grid"><div><div class="big">'+x.comp+'%</div>Completion</div></div>'+
+   '<p>Show your teacher this screen when you finish.</p><div class="tbl"><table class="res-table"><tbody>'+rows+'</tbody></table></div>'+
+   '<div class="btns"><button class="btn ghost" id="restart">Start over</button></div>'+
+   '<div class="confirm btns" id="confirm"><span>Erase all answers and start over?</span><button class="btn" id="yes">Yes, erase</button><button class="btn ghost" id="no">Cancel</button></div></div>';
+}
+render();
+})();
+</script>
+</body></html>
