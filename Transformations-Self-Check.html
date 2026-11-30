@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Transformations Self-Check</title>
+<style>
+:root{--pur:#4B2E83;--dk:#2B1A4F;--gold:#E3B23C;--lav:#F0EBF7;--ink:#2a2438;--muted:#5d566b;--ok:#1d7a4f;--okt:#d9f2e4;--bad:#b42318;--badt:#fdecea;--line:#d8d2e3;--bg:#faf9fc;--card:#fff}
+@media (prefers-color-scheme:dark){:root{--ink:#ece8f4;--muted:#b4abc6;--bg:#16121e;--card:#221c2e;--line:#3a3149;--lav:#2e2540;--okt:#14382a;--badt:#3d1d1b;--ok:#6fd3a2;--bad:#ff8f84;--pur:#c9b6f2}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.5 system-ui,-apple-system,"Segoe UI",Arial,sans-serif}
+.wrap{max-width:860px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:28px;margin:0 0 4px;color:var(--pur)}.sub{color:var(--muted);margin:0 0 16px}
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin-bottom:14px}
+.top label{font-weight:600}.top input{font:inherit;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-width:200px}
+.stat{color:var(--muted)}.stat b{color:var(--ink)}
+.nums{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.nums button{width:42px;height:42px;border-radius:10px;border:2px solid var(--line);background:var(--card);color:var(--ink);font:600 17px system-ui;cursor:pointer}
+.nums button.cur{border-color:var(--pur);box-shadow:0 0 0 2px var(--pur)}
+.nums button.ok{background:var(--okt);border-color:var(--ok);color:var(--ok)}.nums button.bad{background:var(--badt);border-color:var(--bad);color:var(--bad)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.skill{font-size:15px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--pur);margin-bottom:6px}
+.q{font-size:20px;margin:0 0 12px}
+svg{display:block;max-width:420px;width:100%;margin:6px auto 12px;background:#fff;border-radius:10px;border:1px solid var(--line)}
+svg text{font:600 16px Arial,sans-serif;fill:#222}
+.q sub{font-size:.75em}
+.choices{display:grid;gap:8px}.choice{display:flex;gap:10px;align-items:center;padding:10px 12px;border:2px solid var(--line);border-radius:10px;cursor:pointer;background:var(--card)}
+.choice input{width:20px;height:20px}.choice.sel{border-color:var(--pur)}.choice.right{border-color:var(--ok);background:var(--okt)}.choice.wrong{border-color:var(--bad);background:var(--badt)}
+.ans{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.ans input{font:inherit;width:110px;padding:8px 10px;border:2px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.btn{font:600 17px system-ui;padding:10px 18px;border-radius:10px;border:2px solid var(--pur);background:var(--pur);color:#fff;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--pur)}.btn:disabled{opacity:.45;cursor:not-allowed}
+.fb{margin-top:14px;padding:12px 14px;border-radius:10px}.fb.ok{background:var(--okt);color:var(--ok)}.fb.bad{background:var(--badt);color:var(--bad)}.fb p{margin:4px 0;color:var(--ink)}
+.res h2{color:var(--pur);margin:0 0 6px}.grp{margin:14px 0 4px;font-weight:700}
+.row{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line)}
+.tag{flex:0 0 auto;font-size:14px;font-weight:700;padding:2px 10px;border-radius:999px}.tag.ok{background:var(--okt);color:var(--ok)}.tag.bad{background:var(--badt);color:var(--bad)}
+.prompt{margin:6px 0 0;padding:8px 10px;background:var(--lav);border-radius:8px;font-size:16px}
+.copy{font:600 14px system-ui;margin-top:6px;padding:4px 10px;border-radius:8px;border:1px solid var(--pur);background:transparent;color:var(--pur);cursor:pointer}
+.note{color:var(--muted);font-size:16px}
+.flag{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:10px;background:#fdf1d6;color:#7a4b00;font-weight:700;text-transform:none;letter-spacing:0}
+#nums button.flg{background:#fff1b8;border-color:#e0b400}
+.num{flex:0 0 2.2em;font-weight:700;text-align:right}
+</style></head><body><div class="wrap">
+<h1>Transformations Self-Check</h1>
+<p class="sub">One question for each skill on your I Can list. Check each answer, read the feedback, then see what to study with Tutor Me.</p>
+<div class="top"><div><label for="nm">Name:</label> <input id="nm" autocomplete="off" placeholder="First and last name"> <button class="btn" id="startBtn" style="margin-left:6px">Start</button></div>
+<div class="stat">Answered <b id="done">0</b> of <b id="tot">22</b> · Correct <b id="right">0</b></div></div>
+<p class="note" id="startMsg" role="status">Type your first and last name, then press Start.</p>
+<div id="work" hidden><div class="nums" id="nums"></div>
+<div id="main"></div></div>
+</div>
+<script>
+const R=(a,b)=>a+Math.floor(Math.random()*(b-a+1)), pick=a=>a[Math.floor(Math.random()*a.length)], shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=R(0,i);[a[i],a[j]]=[a[j],a[i]]}return a};
+const f=v=>v<0?'−'+(-v):''+v, P=(x,y)=>`(${f(x)}, ${f(y)})`, PA=a=>P(a[0],a[1]);
+const nz=(a,b)=>{let v;do{v=R(a,b)}while(v===0);return v};
+const tm=(t)=>`I'm studying for my geometry test on transformations. Give me 3 practice problems, one at a time, on ${t}. Don't give me the answers. Coach me with hints if I get stuck.`;
+const OP={
+ T:(a,b)=>({h:`T<sub>${f(a)},&nbsp;${f(b)}</sub>`,t:`a translation ${tdesc(a,b)}`,fn:([x,y])=>[x+a,y+b]}),
+ rx:()=>({h:'r<sub>x‑axis</sub>',t:'a reflection over the x-axis',fn:([x,y])=>[x,-y]}),
+ ry:()=>({h:'r<sub>y‑axis</sub>',t:'a reflection over the y-axis',fn:([x,y])=>[-x,y]}),
+ ryx:()=>({h:'r<sub>y&nbsp;=&nbsp;x</sub>',t:'a reflection over the line y = x',fn:([x,y])=>[y,x]}),
+ rynx:()=>({h:'r<sub>y&nbsp;=&nbsp;−x</sub>',t:'a reflection over the line y = −x',fn:([x,y])=>[-y,-x]}),
+ R90:()=>({h:'R<sub>90°</sub>',t:'a rotation of 90° counterclockwise about the origin',fn:([x,y])=>[-y,x]}),
+ R180:()=>({h:'R<sub>180°</sub>',t:'a rotation of 180° about the origin',fn:([x,y])=>[-x,-y]}),
+ R270:()=>({h:'R<sub>270°</sub>',t:'a rotation of 270° counterclockwise about the origin',fn:([x,y])=>[y,-x]}),
+ D:(k)=>({h:`D<sub>${k}</sub>`,t:`a dilation by ${k} centered at the origin`,fn:([x,y])=>[k*x,k*y]})};
+function tdesc(a,b){const p=[];if(a)p.push(`${Math.abs(a)} unit${Math.abs(a)>1?'s':''} ${a>0?'right':'left'}`);if(b)p.push(`${Math.abs(b)} unit${Math.abs(b)>1?'s':''} ${b>0?'up':'down'}`);return p.join(' and ')}
+// coordinate grid SVG, -L..L
+function grid(L,items,alt){const S=300,m=22,u=(S-2*m)/(2*L),X=x=>m+(x+L)*u,Y=y=>m+(L-y)*u;let g='';
+ for(let i=-L;i<=L;i++){g+=`<line x1="${X(i)}" y1="${Y(-L)}" x2="${X(i)}" y2="${Y(L)}" stroke="#ddd" stroke-width="1"/><line x1="${X(-L)}" y1="${Y(i)}" x2="${X(L)}" y2="${Y(i)}" stroke="#ddd" stroke-width="1"/>`}
+ g+=`<line x1="${X(-L)}" y1="${Y(0)}" x2="${X(L)}" y2="${Y(0)}" stroke="#222" stroke-width="2"/><line x1="${X(0)}" y1="${Y(-L)}" x2="${X(0)}" y2="${Y(L)}" stroke="#222" stroke-width="2"/><text x="${X(L)-12}" y="${Y(0)-6}" font-style="italic">x</text>${(()=>{let s='';for(let i=-L+(L%2);i<=L;i+=2){if(i===0)continue;s+=`<text x="${X(i)}" y="${Y(0)+13}" text-anchor="middle" style="font:500 10px Arial;fill:#555">${f(i)}</text><text x="${X(0)-4}" y="${Y(i)+4}" text-anchor="end" style="font:500 10px Arial;fill:#555">${f(i)}</text>`}return s})()}<text x="${X(0)+6}" y="${Y(L)+14}" font-style="italic">y</text>`;
+ for(const it of items){
+  if(it.poly){const pts=it.poly,cx=pts.reduce((s,p)=>s+p[0],0)/pts.length,cy=pts.reduce((s,p)=>s+p[1],0)/pts.length;
+   g+=`<polygon points="${pts.map(p=>X(p[0])+','+Y(p[1])).join(' ')}" fill="none" stroke="${it.c||'#222'}" stroke-width="2.5"/>`;
+   pts.forEach((p,i)=>{const dx=p[0]-cx,dy=p[1]-cy,n=Math.hypot(dx,dy)||1;g+=`<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="3.5" fill="${it.c||'#222'}"/>`;if(it.lab)g+=`<text x="${X(p[0])+14*dx/n-6}" y="${Y(p[1])-14*dy/n+6}" fill="${it.c||'#222'}">${it.lab[i]}</text>`})}
+  if(it.pt){g+=`<circle cx="${X(it.pt[0])}" cy="${Y(it.pt[1])}" r="5" fill="#222"/><text x="${X(it.pt[0])+7}" y="${Y(it.pt[1])-7}">${it.lab}</text>`}
+  if(it.v!==undefined){g+=`<line x1="${X(it.v)}" y1="${Y(-L)}" x2="${X(it.v)}" y2="${Y(L)}" stroke="#4B2E83" stroke-width="2.5" stroke-dasharray="7 5"/><text x="${X(it.v)+5}" y="${Y(-L)-4}" fill="#4B2E83">x = ${f(it.v)}</text>`}
+  if(it.hz!==undefined){g+=`<line x1="${X(-L)}" y1="${Y(it.hz)}" x2="${X(L)}" y2="${Y(it.hz)}" stroke="#4B2E83" stroke-width="2.5" stroke-dasharray="7 5"/><text x="${X(-L)+2}" y="${Y(it.hz)-6}" fill="#4B2E83">y = ${f(it.hz)}</text>`}
+  if(it.vec){const [a,b]=it.vec;g+=`<defs><marker id="ah" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4B2E83"/></marker></defs><line x1="${X(a[0])}" y1="${Y(a[1])}" x2="${X(b[0])}" y2="${Y(b[1])}" stroke="#4B2E83" stroke-width="3" marker-end="url(#ah)"/><circle cx="${X(a[0])}" cy="${Y(a[1])}" r="3.5" fill="#4B2E83"/>`}
+ }
+ return `<svg viewBox="0 0 ${S} ${S}" role="img">${g}</svg>`}
+const tri=(L)=>{let t;do{const x=R(-L+2,L-4),y=R(-L+2,L-4);t=[[x,y],[x+R(2,4),y+R(0,1)],[x+R(0,3),y+R(2,4)]]}while(new Set(t.map(String)).size<3);return t};
+const same=(A,B)=>A.length===B.length&&A.every((p,i)=>p[0]===B[i][0]&&p[1]===B[i][1]);
+const inb=(pts,L)=>pts.every(p=>Math.abs(p[0])<=L&&Math.abs(p[1])<=L);
+
+function build(){
+ const Q=[];
+ const G1='Language and notation',G2='Translations',G3='Reflections',G4='Rotations',G5='Dilations',G6='What stays the same?',G7='Compositions and sequences',G8='Symmetry',G9='All of the above';
+ // 1 prime notation
+ {const L=pick(['A','B','C']);if(R(0,1)){Q.push({g:G1,skill:'Use pre-image, image, and prime notation (A′, A″) correctly.',type:'mc',q:`△ABC is translated, and then its image is reflected. What is the name of the final image of point ${L}?`,ch:shuf([L,L+'′',L+'″',L+'‴']),a:L+'″',why:`The first image gets one prime (${L}′). The image of ${L}′ after the second move gets two primes: ${L}″.`,study:'pre-image, image, and prime notation like A′ and A″'})}
+  else Q.push({g:G1,skill:'Use pre-image, image, and prime notation (A′, A″) correctly.',type:'mc',q:'A reflection maps △JKL onto △J′K′L′. Which triangle is the pre-image?',ch:shuf(['△JKL','△J′K′L′','△J″K″L″','both triangles']),a:'△JKL',why:'The pre-image is the figure you start with (no primes). The image is the result, △J′K′L′.',study:'pre-image, image, and prime notation like A′ and A″'});}
+ // 2 precise description
+ {const a=nz(-6,6),b=nz(-6,6),k=pick([2,3,4]),ang=pick([90,180,270]);
+  const S=pick([
+   [`a rotation of ${ang}° counterclockwise about the origin`,[`a rotation of ${ang}°`.replace(' of ',' of ')+' counterclockwise',`a rotation counterclockwise about the origin`,`a turn about the origin`]],
+   [`a translation ${tdesc(a,b)}`,[`a translation of ${Math.abs(a)+Math.abs(b)} units`,`a translation up and to the ${a>0?'right':'left'}`,`a slide along a vector`]],
+   [`a reflection over the line y = x`,[`a reflection`,`a flip over a diagonal line`,`a reflection over a line through the origin`]],
+   [`a dilation centered at the origin with scale factor ${k}`,[`a dilation with scale factor ${k}`,`a dilation centered at the origin`,`an enlargement to ${k} times the size`]]]);
+  Q.push({g:G1,skill:'Describe a single transformation precisely (distance, line, center/angle/direction, center/scale factor).',type:'mc',q:'Which description is complete, so everyone would draw exactly the same image?',ch:shuf([S[0],...S[1]]),a:S[0],why:'A precise description needs: translation → distance and direction; reflection → the line; rotation → center, angle, and direction; dilation → center and scale factor.',study:'describing a single transformation precisely: the distance and direction of a translation, the line of a reflection, the center, angle, and direction of a rotation, and the center and scale factor of a dilation'});}
+ // 3 notation
+ {let a,b;do{a=nz(-7,7);b=nz(-7,7)}while(Math.abs(a)<2||Math.abs(b)<2||Math.abs(a)===Math.abs(b));const fmt=(p,q)=>`(x, y) → (x ${p<0?'−':'+'} ${Math.abs(p)}, y ${q<0?'−':'+'} ${Math.abs(q)})`;
+  Q.push({g:G1,skill:'Read and write transformation notation: T, r, R, D, and (x, y) → arrow notation.',type:'mc',q:'',qh:`Which rule means the same as T<sub>${f(a)},&nbsp;${f(b)}</sub>?`,ch:shuf([fmt(a,b),fmt(b,a),fmt(-a,-b),`(x, y) → (${f(a)}x, ${f(b)}y)`]),a:fmt(a,b),why:`T with subscript a, b adds a to x and b to y: ${fmt(a,b)}.`,study:'reading and writing transformation notation like T, r, R, D, and (x, y) → arrow rules'});}
+ // 4 translate a point
+ {const x=R(-8,8),y=R(-8,8),a=nz(-7,7),b=nz(-7,7);const arrow=R(0,1);
+  Q.push({g:G2,skill:'Translate a figure on a grid and write the translation in T notation and arrow notation.',type:'pt',pl:'Image',q:'',qh:arrow?`What is the image of ${P(x,y)} under (x, y) → (x ${a<0?'−':'+'} ${Math.abs(a)}, y ${b<0?'−':'+'} ${Math.abs(b)})?`:`What is the image of ${P(x,y)} under T<sub>${f(a)},&nbsp;${f(b)}</sub>?`,a:[x+a,y+b],why:`Add ${f(a)} to x and ${f(b)} to y: ${P(x+a,y+b)}. That is ${tdesc(a,b)}.`,study:'translating figures and writing translations in T notation and arrow notation'});}
+ // 5 vector
+ {let t,h;do{t=[R(-7,7),R(-7,7)];h=[t[0]+nz(-6,6),t[1]+nz(-6,6)]}while(!inb([h],7));
+  Q.push({g:G2,skill:'Draw the vector for a translation and write it in component form ⟨a, b⟩.',type:'pt',pl:'Vector',br:['⟨','⟩'],q:'Write the translation vector shown on the grid in component form ⟨a, b⟩.',fig:grid(8,[{vec:[t,h]}]),alt:`A vector with its tail at ${PA(t)} and its head (arrow) at ${PA(h)}.`,a:[h[0]-t[0],h[1]-t[1]],why:`Count from the tail ${PA(t)} to the head ${PA(h)}: ${f(h[0]-t[0])} horizontally and ${f(h[1]-t[1])} vertically, so ⟨${f(h[0]-t[0])}, ${f(h[1]-t[1])}⟩.`,study:'drawing translation vectors and writing them in component form ⟨a, b⟩'});}
+ // 6 axes
+ {const x=nz(-8,8),y=nz(-8,8),o=pick(['rx','ry']),O=OP[o]();Q.push({g:G3,skill:'Reflect a figure over the x-axis and the y-axis.',type:'pt',pl:'Image',q:'',qh:`What is the image of ${P(x,y)} under ${O.h}?`,a:O.fn([x,y]),why:o==='rx'?'Over the x-axis, x stays the same and y changes sign: (x, y) → (x, −y).':'Over the y-axis, y stays the same and x changes sign: (x, y) → (−x, y).',study:'reflecting figures over the x-axis and the y-axis'});}
+ // 7 y=x, y=-x
+ {let x,y;do{x=nz(-8,8);y=nz(-8,8)}while(Math.abs(x)===Math.abs(y));const o=pick(['ryx','rynx']),O=OP[o]();Q.push({g:G3,skill:'Reflect a figure over the lines y = x and y = −x.',type:'pt',pl:'Image',q:'',qh:`What is the image of ${P(x,y)} under ${O.h}?`,a:O.fn([x,y]),why:o==='ryx'?'Over y = x, switch the coordinates: (x, y) → (y, x).':'Over y = −x, switch the coordinates and change both signs: (x, y) → (−y, −x).',study:'reflecting figures over the lines y = x and y = −x'});}
+ // 8 x=a / y=b
+ {const vert=R(0,1),c=nz(-4,4);let p,img;do{p=[R(-7,7),R(-7,7)];img=vert?[2*c-p[0],p[1]]:[p[0],2*c-p[1]]}while(!inb([img],8)||(vert?p[0]===c:p[1]===c));
+  Q.push({g:G3,skill:'Reflect a figure over a vertical or horizontal line (x = a or y = b).',type:'pt',pl:'A′',q:`Reflect A${PA(p)} over the line ${vert?'x':'y'} = ${f(c)}. What are the coordinates of A′?`,fig:grid(8,[vert?{v:c}:{hz:c},{pt:p,lab:'A'}]),alt:`Point A at ${PA(p)} and the dashed line ${vert?'x':'y'} = ${f(c)}.`,a:img,
+   why:`A is ${Math.abs((vert?p[0]:p[1])-c)} units ${vert?(p[0]<c?'left':'right'):(p[1]<c?'below':'above')} of the line, so A′ is the same distance on the other side: ${PA(img)}. The ${vert?'y':'x'}-coordinate stays the same.`,study:'reflecting figures over vertical and horizontal lines like x = 2 or y = −1 by counting to the line'});}
+ // 9 rotate
+ {let x,y;do{x=nz(-8,8);y=nz(-8,8)}while(Math.abs(x)===Math.abs(y));const o=pick(['R90','R180','R270']),O=OP[o]();
+  Q.push({g:G4,skill:'Rotate a figure 90°, 180°, and 270° about the origin.',type:'pt',pl:'Image',q:'',qh:`What is the image of ${P(x,y)} under ${O.h} (about the origin)?`,a:O.fn([x,y]),why:{R90:'R90°: (x, y) → (−y, x).',R180:'R180°: (x, y) → (−x, −y).',R270:'R270°: (x, y) → (y, −x).'}[o],study:'rotating figures 90°, 180°, and 270° about the origin'});}
+ // 10 direction + equivalent
+ {const th=pick([-90,90,270,-270]),eq=th>0?th-360:th+360,dir=th>0?'counterclockwise':'clockwise',od=th>0?'clockwise':'counterclockwise',Rs=v=>`R${v<0?'−'+(-v):v}°`;
+  const alt2=th===90||th===-90?(th>0?-90:90):(th>0?-270:270);
+  Q.push({g:G4,skill:'Know that positive angles turn counterclockwise, and name equivalent rotations (R−90° = R270°).',type:'mc',q:`Which way does ${Rs(th)} turn a figure, and which rotation gives the same image?`,ch:shuf([`${dir}; same as ${Rs(eq)}`,`${od}; same as ${Rs(eq)}`,`${dir}; same as ${Rs(alt2)}`,`${od}; same as ${Rs(alt2)}`]),a:`${dir}; same as ${Rs(eq)}`,why:`Positive angles turn counterclockwise and negative angles turn clockwise. Turning ${Math.abs(th)}° one way ends in the same place as turning ${360-Math.abs(th)}° the other way, so ${Rs(th)} = ${Rs(eq)}.`,study:'which way positive and negative rotations turn, and equivalent rotations like R−90° and R270°'});}
+ // 11 dilation
+ {const k=pick([2,3,'½']);let x=nz(-5,5),y=nz(-5,5);if(k==='½'){x*=2;y*=2}const kv=k==='½'?0.5:k;
+  Q.push({g:G5,skill:'Dilate a figure centered at the origin by a scale factor k.',type:'pt',pl:'Image',q:'',qh:`What is the image of ${P(x,y)} under D<sub>${k}</sub> (centered at the origin)?`,a:[kv*x,kv*y],why:`Multiply both coordinates by ${k}: ${P(kv*x,kv*y)}.`,study:'dilating figures centered at the origin by a scale factor, including fractions'});}
+ // 12 congruent or similar
+ {const dil=R(0,1),k=pick([2,3,'½']);const seq=dil?`a reflection followed by a dilation with scale factor ${k}`:pick(['a translation followed by a rotation','a rotation followed by a reflection','a reflection followed by a translation']);
+  const A1='Congruent: rigid motions keep lengths and angle measures the same.',A2='Similar but not congruent: the dilation changes the lengths but keeps the angle measures.';
+  Q.push({g:G6,skill:'Tell whether the image is congruent or similar to the pre-image, and explain why.',type:'mc',q:`△ABC is mapped by ${seq}. How does the final image compare to △ABC?`,ch:shuf([A1,A2,'Congruent: a dilation keeps the lengths the same.','Neither: the angle measures change.']),a:dil?A2:A1,why:dil?`A dilation with scale factor ${k} multiplies the lengths by ${k} but keeps the angles, so the image is similar, not congruent.`:'Translations, reflections, and rotations are rigid motions, so the image is congruent.',study:'telling whether an image is congruent or similar to the pre-image after a sequence of transformations, and explaining why'});}
+ // 13 equation
+ {const nm=pick(['reflected','rotated','translated']);if(R(0,1)){const x=R(2,9),p=R(2,5),q=R(-5,8),v=p*x+q,ex=`${p}x ${q<0?'−':'+'} ${Math.abs(q)}`;Q.push({g:G6,skill:'Use “rigid motions keep lengths and angle measures” to set up and solve an equation.',type:'num',q:`Quadrilateral ABCD is ${nm} to make A′B′C′D′. AB = ${ex} and A′B′ = ${v}. Find x.`,a:x,why:`Being ${nm} is a rigid motion, so lengths stay the same: AB = A′B′. ${ex} = ${v}, so x = ${x}.`,study:'using the fact that rigid motions keep lengths and angle measures to set up and solve an equation'})}
+  else{const y=R(4,15),p=R(2,6),q=R(-10,20),v=p*y+q,ex=`${p}y ${q<0?'−':'+'} ${Math.abs(q)}`;Q.push({g:G6,skill:'Use “rigid motions keep lengths and angle measures” to set up and solve an equation.',type:'num',q:`△PQR is ${nm} to make △P′Q′R′. m∠Q = (${ex})° and m∠Q′ = ${v}°. Find y.`,a:y,why:`Rigid motions keep angle measures, so m∠Q = m∠Q′. ${ex} = ${v}, so y = ${y}.`,study:'using the fact that rigid motions keep lengths and angle measures to set up and solve an equation'})}}
+ // 14 orientation
+ {const flip=R(0,1);Q.push({g:G6,skill:'Use orientation to tell a reflection apart from a translation or a rotation.',type:'mc',q:flip?'On △ABC, going A → B → C is clockwise. On its image △A′B′C′, going A′ → B′ → C′ is counterclockwise. Which single transformation could it be?':'On △ABC and on its image △A′B′C′, going around the letters is clockwise on both. Which single transformation could NOT be the one used?',ch:shuf(['a reflection','a translation','a rotation','none of these']),a:flip?'a reflection':'a reflection',why:'A reflection reverses orientation (clockwise becomes counterclockwise). Translations and rotations keep orientation the same.',study:'using orientation (clockwise or counterclockwise lettering) to tell reflections apart from translations and rotations'});}
+ // 15 composition of a point
+ {const p=[nz(-6,6),nz(-6,6)];const ops=shuf(['rx','ry','ryx','R90','R180','R270','T']).slice(0,2).map(o=>o==='T'?OP.T(nz(-5,5),nz(-5,5)):OP[o]());const first=ops[1],second=ops[0],m=first.fn(p),fin=second.fn(m);
+  Q.push({g:G7,skill:'Read a composition right to left and find the final image of a point.',type:'pt',pl:'Image',q:'',qh:`What is the image of ${PA(p)} under ${second.h}&nbsp;∘&nbsp;${first.h}?`,a:fin,why:`Work right to left. ${first.t[0].toUpperCase()+first.t.slice(1)} first: ${PA(p)} → ${PA(m)}. Then ${second.t}: ${PA(m)} → ${PA(fin)}.`,study:'reading a composition like rx-axis ∘ T2,−1 right to left and finding the final image of a point'});}
+ // 16 graph a composition
+ {let t,ops,fin;do{t=tri(7);ops=shuf(['rx','ry','R90','R180','R270','ryx','T']).slice(0,2).map(o=>o==='T'?OP.T(nz(-4,4),nz(-4,4)):OP[o]());fin=t.map(p=>ops[0].fn(ops[1].fn(p)))}while(!inb(fin,9));
+  const B=t[1],Bm=ops[1].fn(B);
+  Q.push({g:G7,skill:'Graph a composition of two transformations and label the image with double primes.',type:'pt',pl:'B″',q:'',qh:`Graph △A″B″C″, the image of △ABC under ${ops[0].h}&nbsp;∘&nbsp;${ops[1].h}. What are the coordinates of B″?`,fig:grid(9,[{poly:t,lab:['A','B','C']}]),alt:`Triangle ABC with A${PA(t[0])}, B${PA(t[1])}, and C${PA(t[2])}.`,a:fin[1],why:`Right to left: ${ops[1].t} first, B${PA(B)} → B′${PA(Bm)}. Then ${ops[0].t}: B′ → B″${PA(fin[1])}. All of △A″B″C″: A″${PA(fin[0])}, B″${PA(fin[1])}, C″${PA(fin[2])}.`,study:'graphing a composition of two transformations and labeling the final image with double primes'});}
+ // 17 describe a sequence
+ {let t,img,cor,ch;for(;;){t=tri(6);const rf=pick(['rx','ry','R180']),a=nz(-4,4),b=nz(-4,4);const r=OP[rf](),T=OP.T(a,b);img=t.map(p=>T.fn(r.fn(p)));if(!inb(img,9))continue;
+   const other=OP[rf==='rx'?'ry':rf==='ry'?'rx':'R90'](),T2=OP.T(-a,b),T3=OP.T(a,-b);
+   cor=`${r.t}, then ${T.t}`;const ds=[[other,T,`${other.t}, then ${T.t}`],[r,T2,`${r.t}, then ${T2.t}`],[r,T3,`${r.t}, then ${T3.t}`]];
+   if(ds.some(([x,y])=>same(t.map(p=>y.fn(x.fn(p))),img)))continue;ch=[cor,...ds.map(d=>d[2])];break}
+  Q.push({g:G7,skill:'Describe a sequence of rigid motions that maps one figure onto another.',type:'mc',q:'Which sequence of rigid motions maps △ABC onto △A′B′C′?',fig:grid(9,[{poly:t,lab:['A','B','C']},{poly:img,lab:['A′','B′','C′'],c:'#4B2E83'}]),alt:`Triangle ABC with A${PA(t[0])}, B${PA(t[1])}, C${PA(t[2])}, and its image A′${PA(img[0])}, B′${PA(img[1])}, C′${PA(img[2])}.`,ch:shuf(ch),a:cor,why:`Follow one point: A${PA(t[0])} goes to A′${PA(img[0])} with ${cor}. Check B and C the same way.`,study:'describing a sequence of rigid motions that maps one figure onto another'});}
+ // 18 order matters
+ {const pairs=[[OP.ry(),OP.T(nz(-5,5),0)],[OP.ry(),OP.T(0,nz(-5,5))],[OP.R180(),OP.D(2)],[OP.rx(),OP.R90()],[OP.rx(),OP.T(nz(-5,5),0)]];const [o1,o2]=pick(pairs);const p=[nz(-5,5),nz(-5,5)];
+  const A=o1.fn(o2.fn(p)),B=o2.fn(o1.fn(p)),eq=same([A],[B]);
+  const c1=eq?`Same image: both give ${PA(A)}.`:`Different images: ${PA(A)} and ${PA(B)}.`;
+  const ch=eq?[c1,`Different images: ${PA(A)} and ${PA([A[0],-A[1]])}.`,`Different images: ${PA(A)} and ${PA([-A[0],A[1]])}.`,`Same image: both give ${PA(p)}.`]:[c1,`Same image: both give ${PA(A)}.`,`Same image: both give ${PA(B)}.`,`Same image: both give ${PA(p)}.`];
+  Q.push({g:G7,skill:'Explain whether changing the order of a composition changes the final image.',type:'mc',q:'',qh:`P = ${PA(p)}. Compare ${o1.h}&nbsp;∘&nbsp;${o2.h}(P) with ${o2.h}&nbsp;∘&nbsp;${o1.h}(P). What do you find?`,ch:shuf([...new Set(ch)]),a:c1,why:`${o1.h.replace(/<[^>]+>/g,' ')}∘ ${o2.h.replace(/<[^>]+>/g,' ')}: ${o2.t} first gives ${PA(o2.fn(p))}, then ${PA(A)}. Switched: ${o1.t} first gives ${PA(o1.fn(p))}, then ${PA(B)}. ${eq?'These two moves give the same image in either order.':'Order matters for these two moves.'}`.replace(/\s+/g,' '),study:'whether changing the order of a composition changes the final image, and why'});}
+ // 19 lines of symmetry
+ {const s=pick([['a rectangle (not a square)',2],['a square',4],['an isosceles triangle (not equilateral)',1],['an equilateral triangle',3],['a regular hexagon',6],['a parallelogram (not a rectangle or rhombus)',0],['a kite (not a rhombus)',1],['an isosceles trapezoid',1],['a regular pentagon',5],['a rhombus (not a square)',2]]);
+  Q.push({g:G8,skill:'Find and draw all the lines of symmetry of a figure.',type:'num',q:`How many lines of symmetry does ${s[0]} have?`,a:s[1],why:`${s[0][0].toUpperCase()+s[0].slice(1)} has ${s[1]} line${s[1]===1?'':'s'} of symmetry.${s[0].includes('regular')||s[0].includes('equilateral')||s[0].includes('square')?' A regular polygon with n sides has n lines of symmetry.':''}${s[1]===0?' Folding a parallelogram along a diagonal or a midline does not match the halves.':''}`,study:'finding and drawing all the lines of symmetry of triangles, quadrilaterals, and regular polygons'});}
+ // 20 smallest rotation
+ {const [nm,n]=pick([['pentagon',5],['hexagon',6],['octagon',8],['nonagon',9],['decagon',10],['dodecagon (12 sides)',12],['triangle (equilateral)',3]]);
+  Q.push({g:G8,skill:'Find the smallest angle of rotation that maps a regular polygon onto itself (360° ÷ n).',type:'num',q:`What is the smallest number of degrees a regular ${nm} must be rotated about its center to map onto itself?`,a:360/n,why:`360° ÷ ${n} = ${360/n}°.`,study:'finding the smallest angle of rotation that maps a regular polygon onto itself (360° ÷ n), and other angles that work'});}
+ // 21 kinds of symmetry
+ {const s=pick([['the letter H','both line and point symmetry'],['the letter Z','point symmetry only'],['the letter S','point symmetry only'],['the letter N','point symmetry only'],['the letter A','line symmetry only'],['the letter T','line symmetry only'],['the letter F','neither'],['the letter R','neither'],['a parallelogram (not a rectangle or rhombus)','point symmetry only'],['a rectangle','both line and point symmetry'],['a kite (not a rhombus)','line symmetry only'],['an isosceles trapezoid','line symmetry only']]);
+  Q.push({g:G8,skill:'Tell whether a figure has line symmetry, rotational symmetry, or point symmetry.',type:'mc',q:`What kind of symmetry does ${s[0]} have?`,ch:['line symmetry only','point symmetry only','both line and point symmetry','neither'],a:s[1],why:'Line symmetry: a fold line makes two matching halves. Point symmetry: a 180° turn about the center maps the figure onto itself (that is also rotational symmetry).',study:'telling whether a figure or letter has line symmetry, rotational symmetry, or point symmetry'});}
+ // 22 vocabulary
+ {const v=pick([
+   ['Why is the image of a rotation congruent to the pre-image?','A rotation is a rigid motion, so it keeps lengths and angle measures.',['A rotation keeps orientation, so the image is the same size.','A rotation is a dilation with scale factor 1.','A rotation moves every point the same distance.']],
+   ['△ABC is dilated by a scale factor of 3 centered at the origin. Which statement is correct?','The image is similar: the angle measures stay the same and the lengths are multiplied by 3.',['The image is congruent because dilations are rigid motions.','The image is similar: the angle measures are multiplied by 3.','The image is similar: the lengths are 3 units longer.']],
+   ['Why is the line of reflection the perpendicular bisector of AA′?','A and A′ are the same distance from the line, and AA′ is perpendicular to it.',['The line of reflection always goes through the origin.','A′ is the midpoint of the line of reflection.','A and A′ are on the same side of the line.']]]);
+  Q.push({g:G9,skill:'Explain my answer using the vocabulary from my flash cards.',type:'mc',q:v[0],ch:shuf([v[1],...v[2]]),a:v[1],why:v[1],study:'explaining transformation answers with vocabulary like rigid motion, congruent, similar, scale factor, and perpendicular bisector'});}
+ return Q;
+}
+const mk=()=>{const B=build();B.forEach((q,i)=>q.n=i+1);return shuf(B)};
+let Q=mk(),S=Q.map(()=>({done:false,ok:false,val:null,tries:0,miss:null})),cur=0,showRes=false,storeKey=null;
+// ---------- save and restore (per student name, on this computer) ----------
+const KEY_PREFIX='transformationsSelfCheck_v1:';
+const norm=n=>n.trim().toLowerCase().replace(/\s+/g,' ');
+function save(){if(!storeKey)return;try{localStorage.setItem(storeKey,JSON.stringify({Q,S,cur,showRes}))}catch(e){/* storage unavailable: keep working */}}
+function start(){const nmEl=document.getElementById('nm'),key=norm(nmEl.value),msg=document.getElementById('startMsg');
+ if(key.split(' ').length<2){msg.textContent='Please type your first and last name, then press Start.';return}
+ storeKey=KEY_PREFIX+key;let d=null;try{d=JSON.parse(localStorage.getItem(storeKey)||'null')}catch(e){d=null}
+ if(d&&Array.isArray(d.Q)&&Array.isArray(d.S)&&d.Q.length===Q.length){Q=d.Q;S=d.S;cur=Math.min(Math.max(+d.cur||0,0),Q.length-1);showRes=!!d.showRes;msg.textContent='Welcome back! Your earlier work has been loaded.'}
+ else msg.textContent='Your progress saves automatically on this computer. Come back any time and type the same name.';
+ nmEl.disabled=true;document.getElementById('startBtn').hidden=true;document.getElementById('work').hidden=false;render()}
+document.getElementById('startBtn').onclick=start;document.getElementById('nm').addEventListener('keydown',e=>{if(e.key==='Enter')start()});
+window.addEventListener('pagehide',save);document.addEventListener('visibilitychange',save);
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const num=v=>{v=String(v).trim().replace(/−/g,'-').replace(/°/g,'');if(v==='')return NaN;return Number(v)};
+function nums(){$('nums').innerHTML=Q.map((q,i)=>`<button class="${i===cur&&!showRes?'cur ':''}${S[i].done?(S[i].ok?'ok':'bad'):(q.flag?'flg':'')}" data-i="${i}" aria-label="Question ${i+1}${q.flag?', missed last time':''}${S[i].done?(S[i].ok?', correct':', not yet'):''}">${i+1}</button>`).join('')+`<button style="width:auto;padding:0 12px" data-res="1" class="${showRes?'cur':''}">Results</button>`;
+ $('tot').textContent=Q.length;$('done').textContent=S.filter(s=>s.done).length;$('right').textContent=S.filter(s=>s.ok).length;}
+function render(){save();nums();if(showRes)return results();const q=Q[cur],s=S[cur];let h=`<div class="card"><div class="skill">Question ${cur+1} of ${Q.length}${q.flag?' <span class="flag">⚑ You missed this last time</span>':''}</div><p class="q">${q.qh||esc(q.q)}</p>`;
+ if(q.fig)h+=q.fig.replace('<svg ',`<svg aria-label="${esc(q.alt)}" `);
+ if(q.type==='mc'){h+='<div class="choices">'+q.ch.map((c,j)=>{let cl='choice';if(s.done){if(c===q.a)cl+=' right';else if(c===s.val)cl+=' wrong'}else if(c===s.miss)cl+=' wrong';else if(c===s.val)cl+=' sel';return `<label class="${cl}"><input type="radio" name="c" value="${j}" ${c===s.val?'checked':''} ${s.done||c===s.miss?'disabled':''}> ${esc(c)}</label>`}).join('')+'</div>';}
+ else if(q.type==='num'){h+=`<div class="ans"><label for="a1">Answer:</label><input id="a1" inputmode="decimal" value="${s.val??''}" ${s.done?'disabled':''}></div>`;}
+ else{const v=s.val||['',''],br=q.br||['(',')'];h+=`<div class="ans">${esc(q.pl||'Answer')}: ${br[0]} <input id="a1" aria-label="x-coordinate" inputmode="decimal" value="${v[0]}" ${s.done?'disabled':''}> , <input id="a2" aria-label="y-coordinate" inputmode="decimal" value="${v[1]}" ${s.done?'disabled':''}> ${br[1]}</div>`;}
+ if(!s.done&&s.tries===1)h+=`<div class="fb bad" role="status"><b>Not quite.</b> You have one more try. ${q.type==='mc'?'Pick a different choice.':'Check your work and try again.'}</div>`;
+ if(s.done){const fmt=q.type==='pt'?`${(q.br||['('])[0]}${f(q.a[0])}, ${f(q.a[1])}${(q.br||['',')'])[1]}`:q.a;h+=`<div class="fb ${s.ok?'ok':'bad'}" role="status"><b>${s.ok?(s.tries?'Got it on your second try!':'Got it!'):'Not yet.'}</b>${s.ok?'':(q.type==='mc'&&String(q.a).length>40?' The correct choice is highlighted in green.':` The answer is <b>${esc(fmt)}</b>.`)}<p>${esc(q.why)}</p></div>`;}
+ h+=`<div class="btns">${s.done?'':'<button class="btn" id="chk">Check my answer</button>'}${cur<Q.length-1?`<button class="btn ${s.done?'':'ghost'}" id="nxt">Next question</button>`:`<button class="btn ${s.done?'':'ghost'}" id="see">See my results</button>`}</div></div>`;
+ $('main').innerHTML=h;
+ const r=document.querySelectorAll('input[name=c]');r.forEach(el=>el.onchange=()=>{s.val=q.ch[+el.value];render()});
+ const a1=$('a1');if(a1&&!s.done){a1.oninput=()=>{if(q.type==='num')s.val=a1.value;else s.val=[a1.value,$('a2').value];save()};const a2=$('a2');if(a2)a2.oninput=a1.oninput;a1.onkeydown=e=>{if(e.key==='Enter')check()};}
+ if($('chk'))$('chk').onclick=check;if($('nxt'))$('nxt').onclick=()=>{cur++;render();window.scrollTo(0,0)};if($('see'))$('see').onclick=()=>{showRes=true;render();window.scrollTo(0,0)};}
+function check(){const q=Q[cur],s=S[cur];
+ if(q.type==='mc'){if(s.val==null)return;var c=s.val===q.a;}
+ else if(q.type==='num'){const v=num(s.val);if(isNaN(v)){$('a1').focus();return}var c=Math.abs(v-q.a)<0.01;}
+ else{const v=(s.val||['','']).map(num);if(v.some(isNaN))return;var c=Math.abs(v[0]-q.a[0])<0.01&&Math.abs(v[1]-q.a[1])<0.01;}
+ if(c){s.ok=true;s.done=true}else if(s.tries===0){s.tries=1;s.miss=q.type==='mc'?s.val:null;if(q.type==='mc')s.val=null}else{s.ok=false;s.done=true}
+ render();}
+function results(){const n=S.filter(s=>s.ok).length,d=S.filter(s=>s.done).length,name=$('nm').value.trim();
+ let h=`<div class="card res"><h2>${name?esc(name)+'’s results':'Your results'}</h2><p><b>${n} of ${Q.length}</b> skills show “Got it.” ${d<Q.length?`<span class="note">(${Q.length-d} not answered yet. Unanswered skills count as “Study this.”)</span>`:''}</p>
+ <p class="note">${new Date().toLocaleDateString()} · Mark these on your I Can list. For each “Study this” skill, copy the prompt into Khan Academy’s Tutor Me.</p>`;
+ let g='';Q.map((q,i)=>[q,i]).sort((a,b)=>a[0].n-b[0].n).forEach(([q,i])=>{if(q.g!==g){g=q.g;h+=`<div class="grp">${esc(g)}</div>`}const ok=S[i].ok;
+  h+=`<div class="row"><span class="num">${q.n}.</span><span class="tag ${ok?'ok':'bad'}">${ok?(S[i].tries?'Got it (2nd try)':'Got it'):'Study this'}</span><div style="flex:1"><div>${esc(q.skill)}</div>${q.con?`<div class="note">${ok?'You can identify this construction from its marks (like a Regents multiple-choice question).':'You couldn’t identify this construction from its marks yet.'} The Self-Check can’t test whether you can make it, so practice drawing it with your compass.</div>`:''}${ok?'':`<div class="prompt" id="p${i}">${esc(tm(q.study))}</div><button class="copy" data-p="${i}">Copy Tutor Me prompt</button>`}</div></div>`;});
+ h+=`<div class="btns"><button class="btn ghost" id="back">Back to the questions</button><button class="btn" id="again">Try again with new numbers</button></div><p class="note">Take a screenshot of this page if your teacher asks for it.</p></div>`;
+ $('main').innerHTML=h;
+ document.querySelectorAll('.copy').forEach(b=>b.onclick=async()=>{const t=$('p'+b.dataset.p).textContent;try{await navigator.clipboard.writeText(t);b.textContent='Copied'}catch(e){const r=document.createRange();r.selectNodeContents($('p'+b.dataset.p));const s=getSelection();s.removeAllRanges();s.addRange(r);b.textContent='Selected: press Ctrl+C (⌘C)'}setTimeout(()=>b.textContent='Copy Tutor Me prompt',2500)});
+ $('back').onclick=()=>{showRes=false;render()};$('again').onclick=()=>{const ord=Q.map(q=>q.n),miss={};Q.forEach((q,i)=>{miss[q.n]=S[i].done&&(!S[i].ok||S[i].tries>0)});const B=build();B.forEach((q,i)=>q.n=i+1);Q=ord.map(n=>B[n-1]);Q.forEach(q=>q.flag=miss[q.n]);S=Q.map(()=>({done:false,ok:false,val:null,tries:0,miss:null}));cur=0;showRes=false;render();window.scrollTo(0,0)};}
+$('nums').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.res){showRes=true}else{showRes=false;cur=+b.dataset.i}render()};
+</script></body></html>
