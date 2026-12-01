@@ -577,7 +577,7 @@ window.ACTIVITY = {
       qs: [
         { type: 'task', q: 'Pick the rotation that maps △NQS onto the gray triangle.', check: (s) => Math.abs(s.d) === 180, solve: (s) => { s.d = 180; } },
         { type: 'mc', q: 'Describe it in words.', choices: ['rotate 90° counterclockwise about the origin', 'rotate 180° about the origin', 'rotate 90° clockwise about the origin', 'reflect over the x-axis'], answer: 1 },
-        { type: 'mc', q: 'Which reflection gives the same image?', choices: ['over the x-axis', 'over the y-axis', 'through the origin', 'over y = x'], answer: 2 },
+        { type: 'rule', q: 'Coordinate rule:', answer: ['-x', '-y'] },
       ],
     },
     {
