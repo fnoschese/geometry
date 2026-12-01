@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Discovery</title>
+<style>
+:root{--purple:#4b2e83;--gold:#c99700;--ink:#1d1d1f;--muted:#666;--bg:#f6f4fa;--card:#fff;--good:#1e7d32;--bad:#b3261e;}
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,Helvetica,sans-serif;color:var(--ink);background:var(--bg);font-size:17px;line-height:1.45}
+header{background:var(--purple);color:#fff;padding:10px 16px;position:sticky;top:0;z-index:5;box-shadow:0 2px 6px rgba(0,0,0,.15)}
+header h1{margin:0;font-size:20px}
+#hdrstats{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;margin-top:4px;color:#eee}
+#steps{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.step{min-width:36px;height:34px;border-radius:8px;border:2px solid rgba(255,255,255,.6);background:#e8e8ee;color:#222;font-weight:700;font-size:15px;cursor:pointer}
+.step.started{background:#c8e6c9}.step.done{background:#2e7d32;color:#fff;border-color:#2e7d32}
+.step.cur{outline:3px solid var(--gold);outline-offset:1px}
+.step.fin{background:#fff3c4}
+#main{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(320px,.95fr);gap:16px;padding:16px;max-width:1300px;margin:0 auto}
+@media (max-width:900px){#main{grid-template-columns:1fr;padding:10px}}
+.card{background:var(--card);border-radius:12px;box-shadow:0 1px 4px rgba(0,0,0,.08);padding:14px 16px}
+#gridcard{align-self:start;position:sticky;top:120px}
+@media (max-width:900px){#gridcard{position:static}}
+#grid{width:100%;height:auto;display:block;touch-action:none;user-select:none;-webkit-user-select:none}
+#grid .handle{cursor:grab}
+#gridnote{font-size:14px;color:var(--muted);margin-top:6px;min-height:20px}
+.clicknote{color:#1565c0}
+#stitle{margin:0 0 6px;font-size:21px;color:var(--purple)}
+#stext p{margin:6px 0}
+#controls .ctl{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}
+.clabel{font-weight:700;margin-right:4px}
+.seg{border:2px solid var(--purple);background:#fff;color:var(--purple);border-radius:8px;padding:5px 10px;font-size:15px;cursor:pointer}
+.seg.on{background:var(--purple);color:#fff}
+input[type=range]{width:min(260px,60vw);accent-color:var(--purple)}
+.sval{font-weight:700;min-width:36px}
+.tog{cursor:pointer}
+#info{background:#faf8ff;border:1px solid #e3dcf2;border-radius:10px;padding:8px 10px;margin:10px 0;font-size:15px;overflow-x:auto}
+#info table{border-collapse:collapse}
+#info td,#info th{padding:2px 10px;text-align:left;white-space:nowrap}
+#info th{color:var(--purple)}
+.pre{color:#4b2e83;font-weight:700}.img{color:#9a6f00;font-weight:700}.mid{color:#1b7f79;font-weight:700}
+.q{border-top:1px solid #eee;padding:10px 0}
+.q.ok .qtext{color:#444}
+.qtext{font-weight:600;margin-bottom:6px}
+.choices{display:flex;flex-wrap:wrap;gap:6px}
+.choice{border:1.5px solid #bbb;background:#fff;border-radius:8px;padding:6px 10px;font-size:15px;cursor:pointer;text-align:left}
+.choice:hover{border-color:var(--purple)}
+.choice.picked{background:#e6f4ea;border-color:var(--good);color:#111}
+.choice:disabled{cursor:default;opacity:.85}
+.inrow{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.inrow input{font-size:17px;padding:5px 6px;border:1.5px solid #aaa;border-radius:6px;text-align:center}
+.check{background:var(--purple);color:#fff;border:0;border-radius:8px;padding:7px 14px;font-size:15px;cursor:pointer}
+.fb{margin-top:5px;font-size:15px}
+.good{color:var(--good);font-weight:700}.bad{color:var(--bad);font-weight:700}.hint{color:#6d4c00}
+.muted{color:var(--muted)}
+.link{background:none;border:0;color:#1565c0;text-decoration:underline;cursor:pointer;font-size:15px}
+.navrow{display:flex;justify-content:space-between;margin-top:14px}
+.navrow button{background:var(--purple);color:#fff;border:0;border-radius:10px;padding:10px 18px;font-size:16px;cursor:pointer}
+.navrow button:disabled{opacity:.35}
+#namescreen{max-width:640px;margin:40px auto;padding:0 12px}
+#nameinp{font-size:20px;padding:8px 10px;width:100%;border:2px solid #aaa;border-radius:8px}
+#nameinp.err{border-color:var(--bad)}
+#startbtn{margin-top:12px;background:var(--purple);color:#fff;border:0;border-radius:10px;padding:10px 22px;font-size:18px;cursor:pointer}
+#finish{max-width:800px;margin:20px auto;padding:0 12px}
+.fincard h2{color:var(--purple);margin-top:0}.fincard .big{font-size:24px}
+.summary{background:#faf8ff;border-left:5px solid var(--gold);padding:6px 14px;margin:12px 0;border-radius:6px}
+.legend{font-size:14px;color:var(--muted);margin-top:4px}
+.sw{display:inline-block;width:14px;height:4px;vertical-align:middle;margin:0 4px 0 10px}
+sub{font-size:72%}
+</style>
+</head>
+<body>
+<header><h1 id="title"></h1><div id="hdrstats"></div><div id="steps"></div></header>
+<div id="namescreen"><div class="card"><h2 style="color:#4b2e83;margin-top:0" id="title2">Discovery</h2><div id="intro"></div>
+<p><b>Type your first and last name to begin:</b></p><input id="nameinp" type="text" autocomplete="off"><br><button id="startbtn">Start</button></div></div>
+<div id="app" style="display:none">
+<div id="main">
+<div class="card" id="gridcard"><svg id="grid" xmlns="http://www.w3.org/2000/svg"></svg><div id="gridnote"></div>
+<div class="legend"><span class="sw" style="background:#4b2e83"></span>pre-image<span class="sw" style="background:#b8860b"></span>image<span id="legendmid"></span></div></div>
+<div class="card"><h2 id="stitle"></h2><div id="stext"></div><div id="controls"></div><div id="info"></div><div id="qs"></div>
+<div class="navrow"><button id="prev">← Back</button><button id="next">Next →</button></div></div>
+</div>
+<div id="finish" style="display:none"></div>
+</div>
+<script>/* Transformations Discovery engine: grid + draggable points + self-checking questions */
+(function () {
+'use strict';
+// ---------------- geometry helpers ----------------
+const R9 = (v) => Math.round(v * 1e6) / 1e6;
+const G = {
+  T: (p, a, b) => [p[0] + a, p[1] + b],
+  rot: (p, deg, c = [0, 0]) => {
+    const t = deg * Math.PI / 180, x = p[0] - c[0], y = p[1] - c[1];
+    return [R9(c[0] + x * Math.cos(t) - y * Math.sin(t)), R9(c[1] + x * Math.sin(t) + y * Math.cos(t))];
+  },
+  dil: (p, k, c = [0, 0]) => [R9(c[0] + k * (p[0] - c[0])), R9(c[1] + k * (p[1] - c[1]))],
+  refl: (p, L) => {
+    const [x, y] = p;
+    if (L === 'x-axis') return [x, -y];
+    if (L === 'y-axis') return [-x, y];
+    if (L === 'y=x') return [y, x];
+    if (L === 'y=-x') return [-y, -x];
+    if (L === 'origin') return [-x, -y];
+    if (typeof L === 'object' && 'x' in L) return [2 * L.x - x, y];
+    if (typeof L === 'object' && 'y' in L) return [x, 2 * L.y - y];
+    if (typeof L === 'object' && 'a' in L) { // line through point a with angle deg
+      const t = L.deg * Math.PI / 180, ux = Math.cos(t), uy = Math.sin(t);
+      const dx = x - L.a[0], dy = y - L.a[1], d = dx * ux + dy * uy;
+      return [R9(L.a[0] + 2 * d * ux - dx), R9(L.a[1] + 2 * d * uy - dy)];
+    }
+    if (typeof L === 'object' && 'pt' in L) return [2 * L.pt[0] - x, 2 * L.pt[1] - y];
+    return p;
+  },
+  dist: (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]),
+  ang: (a, b, c) => { // angle at b
+    const v1 = [a[0] - b[0], a[1] - b[1]], v2 = [c[0] - b[0], c[1] - b[1]];
+    const d = (v1[0] * v2[0] + v1[1] * v2[1]) / (Math.hypot(...v1) * Math.hypot(...v2));
+    return Math.acos(Math.max(-1, Math.min(1, d))) * 180 / Math.PI;
+  },
+  area2: (pts) => { let s = 0; pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length]; s += p[0] * q[1] - q[0] * p[1]; }); return s; },
+  orient: (pts) => { const a = G.area2(pts); return a > 1e-9 ? 'counterclockwise' : a < -1e-9 ? 'clockwise' : 'none (in a line)'; },
+  slope: (a, b) => (Math.abs(b[0] - a[0]) < 1e-9 ? Infinity : (b[1] - a[1]) / (b[0] - a[0])),
+  same: (a, b) => Math.abs(a[0] - b[0]) < 1e-6 && Math.abs(a[1] - b[1]) < 1e-6,
+  samePoly: (P, Q) => P.length === Q.length && P.every((p, i) => G.same(p, Q[i])),
+  sameSet: (P, Q) => P.length === Q.length && P.every(p => Q.some(q => G.same(p, q))),
+};
+const num = (n) => {
+  if (Math.abs(n - Math.round(n)) < 1e-9) return String(Math.round(n)).replace('-', '−');
+  const h = n * 2; if (Math.abs(h - Math.round(h)) < 1e-9) { return (n < 0 ? '−' : '') + (Math.abs(n) < 1 ? '½' : Math.floor(Math.abs(n)) + '½'); }
+  return (Math.round(n * 100) / 100).toString().replace('-', '−');
+};
+const fmtP = (p) => `(${num(p[0])}, ${num(p[1])})`;
+G.num = num; G.fmtP = fmtP;
+window.G = G;
+
+// ---------------- expression parsing (for rules) ----------------
+function exprFn(str) {
+  if (str == null) return null;
+  let s = String(str).toLowerCase().replace(/[−–—]/g, '-').replace(/½/g, '(1/2)').replace(/\s+/g, '').replace(/×|·/g, '*');
+  if (!s || /[^0-9xy+\-*/().]/.test(s)) return null;
+  s = s.replace(/(\d|\))(?=[xy(])/g, '$1*').replace(/([xy])(?=[\d(xy])/g, '$1*');
+  try { const f = new Function('x', 'y', `return (${s});`); f(1, 2); return f; } catch (e) { return null; }
+}
+const TESTPTS = [[1, 2], [-3, 5], [4, -7], [0.5, 3], [-2, -6]];
+function sameExpr(a, b) {
+  const f = exprFn(a), g = exprFn(b); if (!f || !g) return false;
+  return TESTPTS.every(([x, y]) => Math.abs(f(x, y) - g(x, y)) < 1e-6);
+}
+function parseNum(s) {
+  if (s == null) return NaN; s = String(s).trim().replace(/[−–—]/g, '-').replace(/½/g, '.5').replace(/\s+/g, '');
+  if (/^-?\d*\.?\d+\/\d+$/.test(s)) { const [a, b] = s.split('/'); return parseFloat(a) / parseFloat(b); }
+  if (s === '' || isNaN(Number(s))) return NaN; return Number(s);
+}
+window.__expr = { sameExpr, parseNum };
+
+// ---------------- state & storage ----------------
+let ACT, KEY;
+let store = { name: '', q: {} };
+function loadStore() { ACT = window.ACTIVITY; KEY = 'xf-discovery-' + ACT.id; try { const raw = localStorage.getItem(KEY); if (raw) store = Object.assign(store, JSON.parse(raw)); } catch (e) { } }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { } };
+let cur = -1; // -1 = name screen
+let S = null; // current screen state
+let clickTarget = null; // active click question key
+const $ = (sel, el = document) => el.querySelector(sel);
+const h = (tag, attrs = {}, html) => { const e = document.createElement(tag); for (const k in attrs) { if (k === 'class') e.className = attrs[k]; else if (k.startsWith('on')) e.addEventListener(k.slice(2), attrs[k]); else e.setAttribute(k, attrs[k]); } if (html != null) e.innerHTML = html; return e; };
+
+// ---------------- SVG grid ----------------
+const NS = 'http://www.w3.org/2000/svg';
+function sv(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+let view = null;
+function makeView(range) {
+  const [x0, x1, y0, y1] = range; const W = 600, pad = 26; const u = (W - 2 * pad) / (x1 - x0);
+  return { x0, x1, y0, y1, u, W, H: 2 * pad + (y1 - y0) * u, X: (x) => pad + (x - x0) * u, Y: (y) => pad + (y1 - y) * u, ix: (px) => x0 + (px - pad) / u, iy: (py) => y1 - (py - pad) / u };
+}
+const COLORS = { pre: '#4b2e83', img: '#b8860b', mid: '#1b7f79', target: '#9a9a9a', ghost: '#9a9a9a', line: '#c0392b', aux: '#555', click: '#1565c0' };
+
+function clipLine(a, b, v) { // infinite line through a,b clipped to view
+  const dx = b[0] - a[0], dy = b[1] - a[1]; const ts = [];
+  const add = (t) => { const p = [a[0] + t * dx, a[1] + t * dy]; if (p[0] >= v.x0 - 1e-6 && p[0] <= v.x1 + 1e-6 && p[1] >= v.y0 - 1e-6 && p[1] <= v.y1 + 1e-6) ts.push(t); };
+  if (Math.abs(dx) > 1e-12) { add((v.x0 - a[0]) / dx); add((v.x1 - a[0]) / dx); }
+  if (Math.abs(dy) > 1e-12) { add((v.y0 - a[1]) / dy); add((v.y1 - a[1]) / dy); }
+  if (ts.length < 2) return null; const t0 = Math.min(...ts), t1 = Math.max(...ts);
+  return [[a[0] + t0 * dx, a[1] + t0 * dy], [a[0] + t1 * dx, a[1] + t1 * dy]];
+}
+
+let dragCb = null;
+function renderSVG() {
+  const scr = ACT.screens[cur]; const svg = $('#grid'); svg.innerHTML = '';
+  view = makeView(scr.range || [-10, 10, -10, 10]); const v = view;
+  svg.setAttribute('viewBox', `0 0 ${v.W} ${v.H}`);
+  const defs = sv('defs', {}, svg);
+  for (const [nm, col] of Object.entries(COLORS)) { const m = sv('marker', { id: 'ar-' + nm, viewBox: '0 0 10 10', refX: '9', refY: '5', markerWidth: '7', markerHeight: '7', orient: 'auto-start-reverse' }, defs); sv('path', { d: 'M0,0 L10,5 L0,10 z', fill: col }, m); }
+  const gg = sv('g', {}, svg);
+  if (!scr.noGrid) {
+    for (let x = Math.ceil(v.x0); x <= v.x1; x++) sv('line', { x1: v.X(x), y1: v.Y(v.y0), x2: v.X(x), y2: v.Y(v.y1), stroke: x === 0 ? '#222' : '#d6d6d6', 'stroke-width': x === 0 ? 1.6 : 1 }, gg);
+    for (let y = Math.ceil(v.y0); y <= v.y1; y++) sv('line', { x1: v.X(v.x0), y1: v.Y(y), x2: v.X(v.x1), y2: v.Y(y), stroke: y === 0 ? '#222' : '#d6d6d6', 'stroke-width': y === 0 ? 1.6 : 1 }, gg);
+    const step = (v.x1 - v.x0) > 14 ? 2 : 1;
+    for (let x = Math.ceil(v.x0); x <= v.x1; x++) if (x && x % step === 0 && v.y0 < 0 && v.y1 > 0) sv('text', { x: v.X(x), y: v.Y(0) + 15, 'font-size': 12, 'text-anchor': 'middle', fill: '#555' }, gg).textContent = num(x);
+    for (let y = Math.ceil(v.y0); y <= v.y1; y++) if (y && y % step === 0 && v.x0 < 0 && v.x1 > 0) sv('text', { x: v.X(0) - 6, y: v.Y(y) + 4, 'font-size': 12, 'text-anchor': 'end', fill: '#555' }, gg).textContent = num(y);
+    if (v.y0 < 0 && v.y1 > 0) sv('text', { x: v.X(v.x1) - 4, y: v.Y(0) - 6, 'font-size': 14, 'font-style': 'italic', 'text-anchor': 'end' }, gg).textContent = 'x';
+    if (v.x0 < 0 && v.x1 > 0) sv('text', { x: v.X(0) + 7, y: v.Y(v.y1) + 13, 'font-size': 14, 'font-style': 'italic' }, gg).textContent = 'y';
+  }
+  const shapes = scr.draw(S) || [];
+  // click-question markers
+  for (const q of qList()) {
+    const st = store.q[q.key];
+    if (q.type === 'click' && st && st.val) shapes.push({ t: 'pt', p: st.val, label: q.label || '?', cls: st.ok ? 'img' : 'click', big: true });
+  }
+  const handles = [];
+  const col = (c) => COLORS[c] || c || '#000';
+  for (const sh of shapes) {
+    const c = col(sh.cls);
+    if (sh.t === 'poly' || sh.t === 'path') {
+      const P = sh.pts; if (!P || !P.length) continue;
+      const d = P.map((p, i) => (i ? 'L' : 'M') + v.X(p[0]) + ',' + v.Y(p[1])).join('') + (sh.t === 'poly' && !sh.open ? 'Z' : '');
+      sv('path', { d, fill: sh.fill ? c : (sh.cls === 'pre' ? 'rgba(75,46,131,0.10)' : sh.cls === 'img' ? 'rgba(184,134,11,0.14)' : sh.cls === 'mid' ? 'rgba(27,127,121,0.10)' : 'none'), 'fill-opacity': sh.fill ? 0.35 : 1, stroke: c, 'stroke-width': sh.w || 2.5, 'stroke-dasharray': sh.dash ? '7 5' : 'none', 'stroke-linejoin': 'round' }, gg);
+      if (sh.labels) {
+        const cx = P.reduce((a, p) => a + p[0], 0) / P.length, cy = P.reduce((a, p) => a + p[1], 0) / P.length;
+        P.forEach((p, i) => {
+          if (!sh.labels[i]) return;
+          let dx = p[0] - cx, dy = p[1] - cy; const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
+          sv('circle', { cx: v.X(p[0]), cy: v.Y(p[1]), r: 4, fill: c }, gg);
+          const t = sv('text', { x: v.X(p[0]) + dx * 16, y: v.Y(p[1]) - dy * 16 + 5, 'font-size': 15, 'font-weight': 700, 'text-anchor': 'middle', fill: c, stroke: '#fff', 'stroke-width': 4, 'paint-order': 'stroke' }, gg);
+          t.textContent = sh.labels[i];
+          if (sh.drag) handles.push({ p, cb: (np) => sh.drag(i, np) });
+        });
+      } else if (sh.drag) P.forEach((p, i) => handles.push({ p, cb: (np) => sh.drag(i, np) }));
+    } else if (sh.t === 'seg' || sh.t === 'arrow') {
+      sv('line', { x1: v.X(sh.a[0]), y1: v.Y(sh.a[1]), x2: v.X(sh.b[0]), y2: v.Y(sh.b[1]), stroke: c, 'stroke-width': sh.w || 2, 'stroke-dasharray': sh.dash ? '6 5' : 'none', 'marker-end': sh.t === 'arrow' ? `url(#ar-${sh.cls in COLORS ? sh.cls : 'aux'})` : 'none' }, gg);
+    } else if (sh.t === 'line' || sh.t === 'ray') {
+      let seg;
+      if (sh.t === 'line') seg = clipLine(sh.a, sh.b, v);
+      else { const cl = clipLine(sh.a, sh.b, v); if (cl) { const d = [sh.b[0] - sh.a[0], sh.b[1] - sh.a[1]]; const far = cl.find(q => (q[0] - sh.a[0]) * d[0] + (q[1] - sh.a[1]) * d[1] > 0); seg = far ? [sh.a, far] : null; } }
+      if (!seg) continue;
+      sv('line', { x1: v.X(seg[0][0]), y1: v.Y(seg[0][1]), x2: v.X(seg[1][0]), y2: v.Y(seg[1][1]), stroke: c, 'stroke-width': sh.w || 2, 'stroke-dasharray': sh.dash === false ? 'none' : (sh.dash || '8 6') }, gg);
+      if (sh.label) {
+        const e = seg[1]; const t = sv('text', { x: Math.min(v.W - 30, Math.max(30, v.X(e[0]))), y: Math.min(v.H - 8, Math.max(16, v.Y(e[1]) + (e[1] >= v.y1 - 1e-6 ? 16 : -6))), 'font-size': 14, 'font-weight': 700, fill: c, 'text-anchor': 'middle', stroke: '#fff', 'stroke-width': 4, 'paint-order': 'stroke' }, gg); t.textContent = sh.label;
+      }
+    } else if (sh.t === 'pt') {
+      sv('circle', { cx: v.X(sh.p[0]), cy: v.Y(sh.p[1]), r: sh.big ? 6 : 5, fill: c, stroke: '#fff', 'stroke-width': 1.5 }, gg);
+      if (sh.label) { const t = sv('text', { x: v.X(sh.p[0]) + 10, y: v.Y(sh.p[1]) - 9, 'font-size': 15, 'font-weight': 700, fill: c, stroke: '#fff', 'stroke-width': 4, 'paint-order': 'stroke' }, gg); t.textContent = sh.label; }
+      if (sh.drag) handles.push({ p: sh.p, cb: sh.drag });
+    } else if (sh.t === 'arc') {
+      const r = G.dist(sh.c, sh.a); if (r < 1e-9) continue; const a0 = Math.atan2(sh.a[1] - sh.c[1], sh.a[0] - sh.c[0]); const steps = 40; const pts = [];
+      for (let i = 0; i <= steps; i++) { const t = a0 + sh.deg * Math.PI / 180 * i / steps; pts.push([sh.c[0] + r * Math.cos(t), sh.c[1] + r * Math.sin(t)]); }
+      sv('path', { d: pts.map((p, i) => (i ? 'L' : 'M') + v.X(p[0]) + ',' + v.Y(p[1])).join(''), fill: 'none', stroke: c, 'stroke-width': 1.8, 'stroke-dasharray': '5 4', 'marker-end': `url(#ar-${sh.cls in COLORS ? sh.cls : 'aux'})` }, gg);
+    } else if (sh.t === 'text') {
+      const t = sv('text', { x: v.X(sh.p[0]), y: v.Y(sh.p[1]), 'font-size': sh.size || 14, 'font-weight': sh.bold ? 700 : 400, fill: c, 'text-anchor': sh.anchor || 'middle', stroke: '#fff', 'stroke-width': 4, 'paint-order': 'stroke' }, gg); t.textContent = sh.text;
+    } else if (sh.t === 'right') { // right-angle mark at p, along unit dirs u1,u2 (world)
+      const s = 0.45, p = sh.p, a = [p[0] + sh.u1[0] * s, p[1] + sh.u1[1] * s], b = [a[0] + sh.u2[0] * s, a[1] + sh.u2[1] * s], cc = [p[0] + sh.u2[0] * s, p[1] + sh.u2[1] * s];
+      sv('path', { d: `M${v.X(a[0])},${v.Y(a[1])}L${v.X(b[0])},${v.Y(b[1])}L${v.X(cc[0])},${v.Y(cc[1])}`, fill: 'none', stroke: c, 'stroke-width': 1.6 }, gg);
+    }
+  }
+  for (const hd of handles) {
+    const c = sv('circle', { cx: v.X(hd.p[0]), cy: v.Y(hd.p[1]), r: 15, fill: 'rgba(75,46,131,0.12)', stroke: 'rgba(75,46,131,0.55)', 'stroke-width': 1.5, class: 'handle' }, svg);
+    c.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); dragCb = hd.cb; svg.setPointerCapture(e.pointerId); });
+  }
+  $('#gridnote').innerHTML = handles.length ? 'Drag the shaded circles to move points.' : '';
+  const cq = activeClick();
+  $('#gridnote').innerHTML += cq ? ` <b class="clicknote">Click the grid to place ${cq.label || 'the point'}.</b>` : '';
+}
+function svgPoint(e) {
+  const svg = $('#grid'); const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+  const p = pt.matrixTransform(svg.getScreenCTM().inverse()); return [view.ix(p.x), view.iy(p.y)];
+}
+function snap(p) { const st = (ACT.screens[cur].snap || 1); return [Math.round(p[0] / st) * st, Math.round(p[1] / st) * st].map(v => Math.max(-99, Math.min(99, R9(v)))); }
+function inView(p) { return p[0] >= view.x0 && p[0] <= view.x1 && p[1] >= view.y0 && p[1] <= view.y1; }
+
+// ---------------- questions ----------------
+function qList() { const scr = ACT.screens[cur]; if (!scr || !scr.qs) return []; return scr.qs.map((q, i) => Object.assign(q, { key: cur + ':' + i })); }
+function activeClick() { return qList().find(q => q.type === 'click' && !(store.q[q.key] && store.q[q.key].ok)) || null; }
+const ans = (q) => (typeof q.answer === 'function' ? q.answer(S) : q.answer);
+function checkQ(q, val) {
+  const a = ans(q);
+  switch (q.type) {
+    case 'mc': return Number(val) === a;
+    case 'num': return Math.abs(parseNum(val) - a) < (q.tol || 1e-6);
+    case 'coord': case 'click': return val && Math.abs(parseNum(val[0]) - a[0]) < 1e-6 && Math.abs(parseNum(val[1]) - a[1]) < 1e-6;
+    case 'rule': return val && sameExpr(val[0], a[0]) && sameExpr(val[1], a[1]);
+    case 'task': return !!q.check(S);
+  }
+  return false;
+}
+function answerText(q) {
+  const a = ans(q);
+  switch (q.type) {
+    case 'mc': return q.choices[a];
+    case 'num': return num(a);
+    case 'coord': case 'click': return (q.open || '(') + num(a[0]) + ', ' + num(a[1]) + (q.close || ')');
+    case 'rule': return `(x, y) → (${a[0]}, ${a[1]})`.replace(/-/g, '−');
+    case 'task': return q.hint || '';
+  }
+}
+const DEFAULT_HINTS = {
+  mc: 'Use the grid and the table to test each choice.',
+  num: 'Use the grid and the measurements to find the value.',
+  coord: 'Count on the grid, or use the coordinates in the table.',
+  click: 'Count on the grid from a point you know.',
+  rule: 'Pick a point from the table. What did you do to its x and y to get the image point? Use x and y in your answer, like (x + 2, −y).',
+  task: 'Try each option and watch the grid.',
+};
+function hintFor(q) { return q.hint || DEFAULT_HINTS[q.type] || 'Look carefully at the grid.'; }
+function record(q, ok, val) {
+  const st = store.q[q.key] || (store.q[q.key] = { tries: 0 });
+  if (st.ok) return st;
+  st.tries++; st.val = val; if (ok) st.ok = true;
+  save(); return st;
+}
+function renderQs() {
+  const box = $('#qs'); box.innerHTML = '';
+  qList().forEach((q, qi) => {
+    const st = store.q[q.key] || {};
+    const div = h('div', { class: 'q' + (st.ok ? ' ok' : '') });
+    div.appendChild(h('div', { class: 'qtext' }, q.q));
+    const fb = h('div', { class: 'fb' });
+    const showFb = () => {
+      const s2 = store.q[q.key] || {};
+      if (s2.ok) { fb.innerHTML = '<span class="good">✓ ' + (q.yes || 'Correct!') + '</span>'; return; }
+      fb.innerHTML = s2.tries ? '<span class="bad">Not yet. Try again.</span> ' : '';
+      const hintSpan = h('span', { class: 'hint' });
+      const b = h('button', { class: 'link' }, 'Show hint');
+      b.addEventListener('click', () => { s2.hint = true; store.q[q.key] = Object.assign(store.q[q.key] || { tries: 0 }, { hint: true }); save(); b.remove(); hintSpan.innerHTML = 'Hint: ' + hintFor(q); });
+      if ((store.q[q.key] || {}).hint) hintSpan.innerHTML = 'Hint: ' + hintFor(q); else fb.appendChild(b);
+      fb.appendChild(hintSpan);
+    };
+    const submit = (val) => { const ok = checkQ(q, val); record(q, ok, val); refreshNav(); renderQs(); if (q.type === 'click') renderSVG(); };
+    if (q.type === 'mc') {
+      const row = h('div', { class: 'choices' });
+      q.choices.forEach((c, i) => {
+        const b = h('button', { class: 'choice' + (st.ok && Number(st.val) === i ? ' picked' : '') }, c);
+        if (st.ok) b.disabled = true;
+        b.addEventListener('click', () => submit(i)); row.appendChild(b);
+      });
+      div.appendChild(row);
+    } else if (q.type === 'num' || q.type === 'coord' || q.type === 'rule') {
+      const row = h('div', { class: 'inrow' });
+      const mk = (ph, v, w) => { const inp = h('input', { type: 'text', inputmode: q.type === 'rule' ? 'text' : 'decimal', autocomplete: 'off', placeholder: ph || '', style: `width:${w || 70}px` }); if (v != null) inp.value = v; if (st.ok) inp.disabled = true; return inp; };
+      let ins;
+      if (q.type === 'num') { ins = [mk('', st.val, q.w)]; if (q.pre) row.appendChild(h('span', {}, q.pre)); row.appendChild(ins[0]); if (q.post) row.appendChild(h('span', {}, q.post)); }
+      else {
+        const v = st.val || [];
+        ins = [mk('', v[0], q.type === 'rule' ? 80 : 60), mk('', v[1], q.type === 'rule' ? 80 : 60)];
+        row.appendChild(h('span', {}, q.type === 'rule' ? '(x, y) → (' : (q.pre || '') + (q.open || '(')));
+        row.appendChild(ins[0]); row.appendChild(h('span', {}, ',')); row.appendChild(ins[1]); row.appendChild(h('span', {}, q.close || ')'));
+      }
+      const go = () => submit(q.type === 'num' ? ins[0].value : ins.map(i => i.value));
+      ins.forEach(i => i.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); }));
+      if (!st.ok) row.appendChild(h('button', { class: 'check', onclick: go }, 'Check'));
+      div.appendChild(row);
+    } else if (q.type === 'click') {
+      const row = h('div', { class: 'inrow' });
+      row.appendChild(h('span', { class: 'muted' }, st.val ? `You placed ${q.label || 'the point'} at ${fmtP(st.val)}.` : `Click the grid to place ${q.label || 'the point'}.`));
+      div.appendChild(row);
+    } else if (q.type === 'task') {
+      const ok = checkQ(q);
+      if (ok && !st.ok) { record(q, true, 1); }
+      const s2 = store.q[q.key] || {};
+      if (!s2.ok) div.appendChild(h('div', { class: 'muted' }, '⏳ Waiting… use the grid and controls.'));
+    }
+    div.appendChild(fb); showFb();
+    box.appendChild(div);
+  });
+}
+
+// ---------------- controls ----------------
+function renderControls() {
+  const scr = ACT.screens[cur]; const box = $('#controls'); box.innerHTML = '';
+  (scr.controls || []).forEach(c => {
+    if (c.show && !c.show(S)) return;
+    const row = h('div', { class: 'ctl' });
+    if (c.label) row.appendChild(h('span', { class: 'clabel' }, c.label));
+    if (c.t === 'buttons') {
+      c.options.forEach(([val, lab]) => { const b = h('button', { class: 'seg' + (S[c.key] === val ? ' on' : '') }, lab); b.addEventListener('click', () => { S[c.key] = val; if (c.on) c.on(S); update(true); }); row.appendChild(b); });
+    } else if (c.t === 'slider') {
+      const inp = h('input', { type: 'range', min: c.min, max: c.max, step: c.step || 1, value: S[c.key] });
+      const out = h('span', { class: 'sval' }, (c.fmt || num)(S[c.key]));
+      inp.addEventListener('input', () => { S[c.key] = Number(inp.value); out.innerHTML = (c.fmt || num)(S[c.key]); if (c.on) c.on(S); update(false); });
+      row.appendChild(inp); row.appendChild(out);
+    } else if (c.t === 'toggle') {
+      const lab = h('label', { class: 'tog' }); const cb = h('input', { type: 'checkbox' }); cb.checked = !!S[c.key];
+      cb.addEventListener('change', () => { S[c.key] = cb.checked; update(false); }); lab.appendChild(cb); lab.appendChild(document.createTextNode(' ' + c.text)); row.appendChild(lab);
+    } else if (c.t === 'button') {
+      const b = h('button', { class: 'seg' }, c.text); b.addEventListener('click', () => { c.on(S); update(true); }); row.appendChild(b);
+    }
+    box.appendChild(row);
+  });
+}
+function update(rebuildControls) {
+  renderSVG();
+  const scr = ACT.screens[cur];
+  $('#info').innerHTML = scr.info ? scr.info(S) : ''; $('#info').style.display = scr.info ? '' : 'none';
+  if (rebuildControls) renderControls();
+  // tasks auto-check
+  let changed = false;
+  for (const q of qList()) if (q.type === 'task' && !(store.q[q.key] && store.q[q.key].ok) && checkQ(q)) { record(q, true, 1); changed = true; }
+  if (changed || qList().some(q => q.type === 'task')) renderQs();
+  refreshNav();
+}
+
+// ---------------- navigation ----------------
+function screenStatus(i) {
+  const qs = ACT.screens[i].qs || []; if (!qs.length) return 'none';
+  const sts = qs.map((q, j) => store.q[i + ':' + j]); const done = sts.filter(s => s && s.ok).length;
+  if (done === qs.length) return 'done'; if (sts.some(s => s && s.tries)) return 'started'; return 'none';
+}
+function stats() {
+  let total = 0, done = 0;
+  ACT.screens.forEach((s, i) => (s.qs || []).forEach((q, j) => { total++; const st = store.q[i + ':' + j]; if (st && st.ok) done++; }));
+  return { total, done };
+}
+function refreshNav() {
+  const nav = $('#steps'); nav.innerHTML = '';
+  ACT.screens.forEach((s, i) => {
+    const b = h('button', { class: 'step ' + screenStatus(i) + (i === cur ? ' cur' : ''), title: s.title }, String(i + 1));
+    b.addEventListener('click', () => go(i)); nav.appendChild(b);
+  });
+  const fin = h('button', { class: 'step fin' + (cur === ACT.screens.length ? ' cur' : '') }, '✓'); fin.title = 'Finish'; fin.addEventListener('click', () => go(ACT.screens.length)); nav.appendChild(fin);
+  const st = stats();
+  $('#hdrstats').innerHTML = `<span><b>Name:</b> ${esc(store.name || '—')}</span><span><b>Completion:</b> ${st.total ? Math.round(100 * st.done / st.total) : 0}%</span>`;
+}
+const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function go(i) {
+  cur = i; clickTarget = null;
+  const main = $('#main'), fin = $('#finish');
+  if (i >= ACT.screens.length) { main.style.display = 'none'; fin.style.display = ''; renderFinish(); refreshNav(); window.scrollTo(0, 0); return; }
+  main.style.display = ''; fin.style.display = 'none';
+  const scr = ACT.screens[i];
+  S = typeof scr.state === 'function' ? scr.state() : JSON.parse(JSON.stringify(scr.state || {}));
+  $('#stitle').innerHTML = `${i + 1}. ${scr.title}`;
+  $('#stext').innerHTML = scr.text || '';
+  $('#prev').disabled = i === 0;
+  $('#next').textContent = i === ACT.screens.length - 1 ? 'Finish →' : 'Next →';
+  renderControls(); update(false); renderQs(); window.scrollTo(0, 0);
+}
+function renderFinish() {
+  const st = stats(); const box = $('#finish');
+  const missing = []; ACT.screens.forEach((s, i) => (s.qs || []).forEach((q, j) => { const x = store.q[i + ':' + j]; if (!x || !x.ok) missing.push(i + 1); }));
+  const ms = [...new Set(missing)];
+  box.innerHTML = `<div class="card fincard"><h2>${esc(ACT.title)}</h2>
+  <p class="big"><b>${esc(store.name || 'No name entered')}</b></p>
+  <p>Completion: <b>${st.total ? Math.round(100 * st.done / st.total) : 0}%</b> (${st.done} of ${st.total} questions)</p>
+  <p>${ms.length ? 'Still to finish: screen' + (ms.length > 1 ? 's ' : ' ') + ms.join(', ') + '.' : '<span class="good">All screens complete!</span>'}</p>
+  <p class="muted">${new Date().toLocaleString()}</p>
+  ${ACT.summary ? `<div class="summary"><h3>What you discovered</h3>${ACT.summary}</div>` : ''}
+  <p>Now copy the rules into your packet and go on to the Practice page.</p></div>`;
+}
+function start() {
+  loadStore();
+  document.title = ACT.title;
+  $('#title').textContent = ACT.title;
+  $('#prev').addEventListener('click', () => go(Math.max(0, cur - 1)));
+  $('#next').addEventListener('click', () => go(cur + 1));
+  const svg = $('#grid');
+  svg.addEventListener('pointermove', (e) => { if (!dragCb) return; const p = snap(svgPoint(e)); if (!inView(p)) return; dragCb(p); update(false); });
+  const end = () => { dragCb = null; };
+  svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', end);
+  svg.addEventListener('click', (e) => {
+    const q = activeClick(); if (!q) return; const p = snap(svgPoint(e)); if (!inView(p)) return;
+    const ok = checkQ(q, p); record(q, ok, p); renderSVG(); renderQs(); refreshNav();
+  });
+  // name screen
+  const nm = $('#nameinp'); nm.value = store.name || '';
+  $('#startbtn').addEventListener('click', () => { const v = nm.value.trim(); if (!v) { nm.focus(); nm.classList.add('err'); return; } store.name = v; save(); $('#namescreen').style.display = 'none'; $('#app').style.display = ''; go(0); });
+  nm.addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#startbtn').click(); });
+  $('#intro').innerHTML = ACT.intro || '';
+  if (store.name) { $('#namescreen').style.display = 'none'; $('#app').style.display = ''; go(0); }
+  // testing hook
+  window.__T = { go, get S() { return S; }, qList, checkQ, ans, store, ACT, renderSVG, update };
+}
+document.addEventListener('DOMContentLoaded', start);
+})();
+</script>
+<script>/* shared helpers for activity definitions */
+const ABC = ['A', 'B', 'C'];
+const pr = (n) => n.map(c => c + '′');
+const pr2 = (n) => n.map(c => c + '″');
+const F = (p) => G.fmtP(p);
+const YN = (q, yes, extra = {}) => Object.assign({ type: 'mc', q, choices: ['Yes', 'No'], answer: yes ? 0 : 1 }, extra);
+function coordTable(names, pre, img, img2) {
+  let h = '<table><tr><th>Pre-image</th><th>Image</th>' + (img2 ? '<th>Final image</th>' : '') + '</tr>';
+  pre.forEach((p, i) => {
+    h += `<tr><td class="pre">${names[i]}${F(p)}</td><td class="${img2 ? 'mid' : 'img'}">${names[i]}′${F(img[i])}</td>` + (img2 ? `<td class="img">${names[i]}″${F(img2[i])}</td>` : '') + '</tr>';
+  });
+  return h + '</table>';
+}
+const r2 = (v) => (Math.round(v * 100) / 100).toString();
+function measureHTML(pre, img, names = ABC) {
+  const [A, B, C] = pre, [A1, B1, C1] = img;
+  return `<table><tr><th></th><th>Pre-image</th><th>Image</th></tr>
+  <tr><td>Side</td><td class="pre">AB = ${r2(G.dist(A, B))}</td><td class="img">A′B′ = ${r2(G.dist(A1, B1))}</td></tr>
+  <tr><td>Side</td><td class="pre">AC = ${r2(G.dist(A, C))}</td><td class="img">A′C′ = ${r2(G.dist(A1, C1))}</td></tr>
+  <tr><td>Angle</td><td class="pre">m∠A = ${r2(G.ang(B, A, C))}°</td><td class="img">m∠A′ = ${r2(G.ang(B1, A1, C1))}°</td></tr>
+  <tr><td>Order of vertices</td><td class="pre">A→B→C: ${G.orient(pre)}</td><td class="img">A′→B′→C′: ${G.orient(img)}</td></tr></table>`;
+}
+function presQs(a) {
+  return [
+    YN('Is <b>distance</b> (side length) preserved?', a.dist),
+    YN('Is <b>angle measure</b> preserved?', a.ang),
+    YN('Is <b>orientation</b> preserved? (Does the order of the vertices stay clockwise or counterclockwise?)', a.orient),
+    YN('Is <b>parallelism</b> preserved? (Do parallel lines stay parallel?)', true),
+    YN('Is <b>collinearity</b> preserved? (Do points on a line stay on a line?)', true),
+    YN('Is the image <b>congruent</b> to the pre-image?', a.cong),
+    YN('Is the image <b>similar</b> to the pre-image?', true),
+  ];
+}
+// generic draggable triangle helper: returns drag fn that writes into s.pts
+const dragPts = (s, key = 'pts') => (i, p) => { s[key][i] = p; };
+
+const LINE = (L) => {
+  if (L === 'x-axis') return { t: 'line', a: [-10, 0], b: [10, 0], cls: 'line', label: 'x-axis', w: 3 };
+  if (L === 'y-axis') return { t: 'line', a: [0, -10], b: [0, 10], cls: 'line', label: 'y-axis', w: 3 };
+  if (L === 'y=x') return { t: 'line', a: [-10, -10], b: [10, 10], cls: 'line', label: 'y = x', w: 3 };
+  if (L === 'y=-x') return { t: 'line', a: [10, -10], b: [-10, 10], cls: 'line', label: 'y = −x', w: 3 };
+  if (L === 'origin') return { t: 'pt', p: [0, 0], cls: 'line', label: 'O' };
+  if ('x' in L) return { t: 'line', a: [L.x, -10], b: [L.x, 10], cls: 'line', label: 'x = ' + G.num(L.x), w: 3 };
+  if ('y' in L) return { t: 'line', a: [-10, L.y], b: [10, L.y], cls: 'line', label: 'y = ' + G.num(L.y), w: 3 };
+};
+const LINES4 = [['x-axis', 'x-axis'], ['y-axis', 'y-axis'], ['y=x', 'y = x'], ['y=-x', 'y = −x']];
+const NOT = { 'x-axis': 'r<sub>x-axis</sub>', 'y-axis': 'r<sub>y-axis</sub>', 'y=x': 'r<sub>y = x</sub>', 'y=-x': 'r<sub>y = −x</sub>', origin: 'r<sub>(0, 0)</sub>' };
+window.ACTIVITY = {
+  id: 'reflections', title: 'Reflections Discovery',
+  intro: '<p>In this activity you will discover the rules for <b>reflections</b>, find out how the line of reflection is related to each point and its image, and find out what a reflection keeps the same.</p>',
+  summary: '<p>The line of reflection is the <b>perpendicular bisector</b> of every segment joining a point and its image.</p><p>r<sub>x-axis</sub>: (x, y) → (x, −y) &nbsp; r<sub>y-axis</sub>: (x, y) → (−x, y) &nbsp; r<sub>y = x</sub>: (x, y) → (y, x) &nbsp; r<sub>y = −x</sub>: (x, y) → (−y, −x) &nbsp; r<sub>(0, 0)</sub>: (x, y) → (−x, −y)</p><p>Over x = a or y = b: count to the line, then go the same distance on the other side.</p><p>A reflection over a line preserves distance and angle measure (a <b>rigid motion</b>) but <b>reverses orientation</b>.</p>',
+  screens: [
+    {
+      title: 'Four lines, four rules',
+      text: '<p>Pick a line of reflection. <b>Drag the vertices of △ABC</b> and watch the coordinates of the image. Find the rule for each line. (Switch lines with the buttons.)</p>',
+      state: { L: 'x-axis', pts: [[1, 2], [5, 2], [2, 6]] },
+      controls: [{ t: 'buttons', key: 'L', label: 'Reflect over:', options: LINES4 }],
+      draw: (s) => [LINE(s.L), { t: 'poly', pts: s.pts, cls: 'pre', labels: ABC, drag: dragPts(s) }, { t: 'poly', pts: s.pts.map(p => G.refl(p, s.L)), cls: 'img', labels: pr(ABC) }],
+      info: (s) => `<b>${NOT[s.L]}</b><br>` + coordTable(ABC, s.pts, s.pts.map(p => G.refl(p, s.L))),
+      qs: [
+        { type: 'rule', q: 'Rule for r<sub>x-axis</sub>:', answer: ['x', '-y'] },
+        { type: 'rule', q: 'Rule for r<sub>y-axis</sub>:', answer: ['-x', 'y'] },
+        { type: 'rule', q: 'Rule for r<sub>y = x</sub>:', answer: ['y', 'x'], hint: 'Compare A(1, 2) and A′. What happened to the two numbers?' },
+        { type: 'rule', q: 'Rule for r<sub>y = −x</sub>:', answer: ['-y', '-x'], hint: 'Like y = x, the coordinates switch, and then both signs change.' },
+      ],
+    },
+    {
+      title: 'The line of reflection',
+      text: '<p>Turn on the segments that join each point to its image. Drag the points and look at how each segment meets the line of reflection.</p>',
+      state: { L: 'y=-x', pts: [[1, 2], [5, 2], [2, 6]], segs: true },
+      controls: [{ t: 'buttons', key: 'L', label: 'Reflect over:', options: LINES4 }, { t: 'toggle', key: 'segs', text: 'Show segments AA′, BB′, CC′ and their midpoints' }],
+      draw: (s) => {
+        const im = s.pts.map(p => G.refl(p, s.L)); const sh = [LINE(s.L), { t: 'poly', pts: s.pts, cls: 'pre', labels: ABC, drag: dragPts(s) }, { t: 'poly', pts: im, cls: 'img', labels: pr(ABC) }];
+        if (s.segs) s.pts.forEach((p, i) => { const q = im[i]; if (G.same(p, q)) return; const m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; sh.push({ t: 'seg', a: p, b: q, cls: 'aux', dash: true }); sh.push({ t: 'pt', p: m, cls: 'aux' }); const d = G.dist(p, q); const u1 = [(p[0] - q[0]) / d, (p[1] - q[1]) / d]; const u2 = [-u1[1], u1[0]]; sh.push({ t: 'right', p: m, u1, u2, cls: 'aux' }); });
+        return sh;
+      },
+      info: (s) => { const im = s.pts.map(p => G.refl(p, s.L)); return s.pts.map((p, i) => `${ABC[i]} to line: ${r2(G.dist(p, [(p[0] + im[i][0]) / 2, (p[1] + im[i][1]) / 2]))} &nbsp; ${ABC[i]}′ to line: ${r2(G.dist(im[i], [(p[0] + im[i][0]) / 2, (p[1] + im[i][1]) / 2]))}`).join('<br>'); },
+      qs: [
+        { type: 'mc', q: 'The segment from a point to its image is ______ to the line of reflection.', choices: ['parallel', 'perpendicular', 'equal', 'tangent'], answer: 1 },
+        YN('Is the midpoint of each segment on the line of reflection?', true),
+        { type: 'mc', q: 'So the line of reflection is the ______ of every segment joining a point and its image.', choices: ['angle bisector', 'median', 'perpendicular bisector', 'altitude'], answer: 2 },
+        { type: 'mc', q: 'Drag point A onto the line of reflection. What happens to a point that is <b>on</b> the line?', choices: ['It moves twice as far.', 'It stays where it is (it is its own image).', 'It moves to the origin.', 'It disappears.'], answer: 1 },
+      ],
+    },
+    {
+      title: 'Reflecting through a point',
+      text: '<p>Now reflect △ABC <b>through the origin</b> O. Each point goes straight through O and the same distance out the other side.</p>',
+      state: { pts: [[1, 2], [5, 2], [2, 6]], segs: true },
+      controls: [{ t: 'toggle', key: 'segs', text: 'Show segments AA′, BB′, CC′' }],
+      draw: (s) => { const im = s.pts.map(p => G.refl(p, 'origin')); const sh = [LINE('origin'), { t: 'poly', pts: s.pts, cls: 'pre', labels: ABC, drag: dragPts(s) }, { t: 'poly', pts: im, cls: 'img', labels: pr(ABC) }]; if (s.segs) s.pts.forEach((p, i) => sh.push({ t: 'seg', a: p, b: im[i], cls: 'aux', dash: true })); return sh; },
+      info: (s) => `<b>r<sub>(0, 0)</sub></b><br>` + coordTable(ABC, s.pts, s.pts.map(p => G.refl(p, 'origin'))) + `<br>A→B→C: ${G.orient(s.pts)} &nbsp; A′→B′→C′: ${G.orient(s.pts.map(p => G.refl(p, 'origin')))}`,
+      qs: [
+        { type: 'rule', q: 'Rule for a reflection through the origin:', answer: ['-x', '-y'] },
+        { type: 'mc', q: 'O is the ______ of each segment AA′, BB′, CC′.', choices: ['endpoint', 'midpoint', 'perpendicular bisector', 'vertex'], answer: 1 },
+        { type: 'mc', q: 'Which rotation about the origin has the same rule?', choices: ['90°', '180°', '270°', '360°'], answer: 1 },
+        YN('Does a reflection through a point change the orientation (clockwise ↔ counterclockwise)?', false),
+      ],
+    },
+    {
+      title: 'Lines x = a and y = b',
+      text: '<p>For a vertical line x = a or a horizontal line y = b there is no simple rule. <b>Count</b> from each point to the line, then go the same distance on the other side. Explore with the slider, then answer.</p>',
+      state: { kind: 'x', a: 1, pts: [[-4, 1], [-1, 1], [-1, 5]] },
+      controls: [{ t: 'buttons', key: 'kind', label: 'Line:', options: [['x', 'x = a (vertical)'], ['y', 'y = b (horizontal)']] }, { t: 'slider', key: 'a', label: 'a or b =', min: -6, max: 6 }],
+      draw: (s) => { const L = s.kind === 'x' ? { x: s.a } : { y: s.a }; return [LINE(L), { t: 'poly', pts: s.pts, cls: 'pre', labels: ABC, drag: dragPts(s) }, { t: 'poly', pts: s.pts.map(p => G.refl(p, L)), cls: 'img', labels: pr(ABC) }]; },
+      info: (s) => { const L = s.kind === 'x' ? { x: s.a } : { y: s.a }; return coordTable(ABC, s.pts, s.pts.map(p => G.refl(p, L))); },
+      qs: [
+        { type: 'mc', q: 'When you reflect over a vertical line x = a, which coordinate stays the same?', choices: ['x', 'y', 'both', 'neither'], answer: 1 },
+        { type: 'mc', q: 'When you reflect over a horizontal line y = b, which coordinate stays the same?', choices: ['x', 'y', 'both', 'neither'], answer: 0 },
+        { type: 'click', q: 'Now count. Reflect B(−1, 1) over the line <b>x = 1</b>. Click where B′ goes. (Set the line to x = 1 to help, or count yourself.)', label: 'B′', answer: [3, 1], hint: 'B is 2 units left of x = 1, so B′ is 2 units right of it.' },
+        { type: 'click', q: 'Reflect C(−1, 5) over the line <b>y = −2</b>. Click where C′ goes.', label: 'C′', answer: [-1, -9], hint: 'C is 7 units above y = −2.' },
+      ],
+    },
+    {
+      title: 'Find the line',
+      text: '<p>△DEF was reflected onto △D′E′F′. Try each line until the image matches.</p>',
+      state: { L: 'x-axis' },
+      controls: [{ t: 'buttons', key: 'L', label: 'Try:', options: [...LINES4, ['origin', 'through (0, 0)']] }],
+      draw: (s) => { const pre = [[2, 5], [6, 5], [6, 2]], tg = pre.map(p => G.refl(p, 'y=x')); return [{ t: 'poly', pts: tg, cls: 'target', dash: true, labels: ['D′', 'E′', 'F′'] }, LINE(s.L), { t: 'poly', pts: pre, cls: 'pre', labels: ['D', 'E', 'F'] }, { t: 'poly', pts: pre.map(p => G.refl(p, s.L)), cls: 'img' }]; },
+      info: (s) => `Trying <b>${NOT[s.L]}</b>`,
+      qs: [
+        { type: 'task', q: 'Pick the line that reflects △DEF onto the gray triangle.', check: (s) => s.L === 'y=x', solve: (s) => { s.L = 'y=x'; } },
+        { type: 'mc', q: 'Describe the reflection in words.', choices: ['reflect over the x-axis', 'reflect over the y-axis', 'reflect over the line y = x', 'reflect over the line y = −x'], answer: 2 },
+        { type: 'rule', q: 'Coordinate rule:', answer: ['y', 'x'] },
+      ],
+    },
+    {
+      title: 'What is preserved?',
+      text: '<p>Drag the vertices of △ABC and compare the measurements. Pay close attention to the <b>order of the vertices</b>.</p>',
+      state: { L: 'y-axis', pts: [[2, 1], [7, 2], [4, 6]] },
+      controls: [{ t: 'buttons', key: 'L', label: 'Reflect over:', options: LINES4 }],
+      draw: (s) => [LINE(s.L), { t: 'poly', pts: s.pts, cls: 'pre', labels: ABC, drag: dragPts(s) }, { t: 'poly', pts: s.pts.map(p => G.refl(p, s.L)), cls: 'img', labels: pr(ABC) }],
+      info: (s) => measureHTML(s.pts, s.pts.map(p => G.refl(p, s.L))),
+      qs: [
+        ...presQs({ dist: true, ang: true, orient: false, cong: true }),
+        { type: 'mc', q: 'A reflection over a line…', choices: ['keeps orientation the same', 'reverses orientation', 'changes the side lengths', 'changes the angle measures'], answer: 1 },
+      ],
+    },
+  ],
+};
+</script>
+<script>document.getElementById('title2').textContent=ACTIVITY.title;if(ACTIVITY.mid)document.getElementById('legendmid').innerHTML='<span class="sw" style="background:#1b7f79"></span>'+ACTIVITY.mid;</script>
+</body>
+</html>
