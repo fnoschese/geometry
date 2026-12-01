@@ -67,6 +67,14 @@ input[type=range]{width:min(260px,60vw);accent-color:var(--purple)}
 .legend{font-size:14px;color:var(--muted);margin-top:4px}
 .sw{display:inline-block;width:14px;height:4px;vertical-align:middle;margin:0 4px 0 10px}
 sub{font-size:72%}
+#ptable{margin:10px 0}
+#ptable table{border-collapse:collapse}
+#ptable th,#ptable td{border:1px solid #d9d2ea;padding:4px 10px;text-align:center;white-space:nowrap}
+#ptable th{background:#f1ecfa;color:var(--purple)}
+#ptable input{width:56px;font-size:17px;padding:4px;border:1.5px solid #aaa;border-radius:6px;text-align:center}
+#ptable input.err{border-color:var(--bad);background:#fdecea}
+#ptable .tnote{font-size:14px;color:var(--muted);margin-top:4px}
+.summary ul{margin:6px 0;padding-left:22px}.summary li{margin:6px 0}
 </style>
 </head>
 <body>
@@ -77,7 +85,7 @@ sub{font-size:72%}
 <div id="main">
 <div class="card" id="gridcard"><svg id="grid" xmlns="http://www.w3.org/2000/svg"></svg><div id="gridnote"></div>
 <div class="legend"><span class="sw" style="background:#4b2e83"></span>pre-image<span class="sw" style="background:#b8860b"></span>image<span id="legendmid"></span></div></div>
-<div class="card"><h2 id="stitle"></h2><div id="stext"></div><div id="controls"></div><div id="info"></div><div id="qs"></div>
+<div class="card"><h2 id="stitle"></h2><div id="stext"></div><div id="controls"></div><div id="ptable"></div><div id="info"></div><div id="qs"></div>
 <div class="navrow"><button id="prev">← Back</button><button id="next">Next →</button></div></div>
 </div>
 <div id="finish" style="display:none"></div>
@@ -255,7 +263,7 @@ function renderSVG() {
     const c = sv('circle', { cx: v.X(hd.p[0]), cy: v.Y(hd.p[1]), r: 15, fill: 'rgba(75,46,131,0.12)', stroke: 'rgba(75,46,131,0.55)', 'stroke-width': 1.5, class: 'handle' }, svg);
     c.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); dragCb = hd.cb; svg.setPointerCapture(e.pointerId); });
   }
-  $('#gridnote').innerHTML = handles.length ? 'Drag the shaded circles to move points.' : '';
+  $('#gridnote').innerHTML = handles.length ? 'Drag the shaded circles to move points.' : (scr.ptable ? 'Type coordinates in the table to move the points.' : '');
   const cq = activeClick();
   $('#gridnote').innerHTML += cq ? ` <b class="clicknote">Click the grid to place ${cq.label || 'the point'}.</b>` : '';
 }
@@ -362,6 +370,44 @@ function renderQs() {
   });
 }
 
+// ---------------- editable coordinate table ----------------
+let tableFill = null;
+function renderTable() {
+  const scr = ACT.screens[cur]; const box = $('#ptable'); box.innerHTML = ''; tableFill = null;
+  const T = scr.ptable; if (!T) { box.style.display = 'none'; return; }
+  box.style.display = '';
+  const key = T.key || 'pts', names = T.names || ABC_, pts = S[key];
+  const [x0, x1, y0, y1] = scr.range || [-10, 10, -10, 10];
+  const tbl = h('table');
+  tbl.appendChild(h('tr', {}, '<th>Point</th><th>x</th><th>y</th><th>Image</th>'));
+  const cells = [];
+  pts.forEach((p, i) => {
+    const tr = h('tr');
+    tr.appendChild(h('td', { class: 'pre' }, names[i]));
+    [0, 1].forEach(j => {
+      const td = h('td'); const inp = h('input', { type: 'text', autocomplete: 'off', 'aria-label': names[i] + (j ? ' y' : ' x') });
+      inp.value = num(p[j]).replace('−', '-');
+      inp.addEventListener('input', () => {
+        const v = parseNum(inp.value); const lo = j ? y0 : x0, hi = j ? y1 : x1;
+        if (Number.isInteger(v) && v >= lo && v <= hi) { inp.classList.remove('err'); S[key][i][j] = v; update(false); }
+        else inp.classList.add('err');
+      });
+      inp.addEventListener('focus', () => inp.select());
+      td.appendChild(inp); tr.appendChild(td);
+    });
+    const ic = h('td'); cells.push(ic); tr.appendChild(ic);
+    tbl.appendChild(tr);
+  });
+  box.appendChild(tbl);
+  const note = h('div', { class: 'tnote' }, `Use whole numbers from ${num(x0)} to ${num(x1)}. `);
+  const rb = h('button', { class: 'link' }, 'Reset points');
+  rb.addEventListener('click', () => { const st0 = typeof scr.state === 'function' ? scr.state() : scr.state; S[key] = JSON.parse(JSON.stringify(st0[key])); renderTable(); update(false); });
+  note.appendChild(rb); box.appendChild(note);
+  tableFill = () => { const im = T.img(S); im.forEach((q, i) => { cells[i].innerHTML = `<span class="img">${names[i]}′${fmtP(q)}</span>`; }); };
+  tableFill();
+}
+const ABC_ = ['A', 'B', 'C'];
+
 // ---------------- controls ----------------
 function renderControls() {
   const scr = ACT.screens[cur]; const box = $('#controls'); box.innerHTML = '';
@@ -387,6 +433,7 @@ function renderControls() {
 }
 function update(rebuildControls) {
   renderSVG();
+  if (tableFill) tableFill();
   const scr = ACT.screens[cur];
   $('#info').innerHTML = scr.info ? scr.info(S) : ''; $('#info').style.display = scr.info ? '' : 'none';
   if (rebuildControls) renderControls();
@@ -430,7 +477,7 @@ function go(i) {
   $('#stext').innerHTML = scr.text || '';
   $('#prev').disabled = i === 0;
   $('#next').textContent = i === ACT.screens.length - 1 ? 'Finish →' : 'Next →';
-  renderControls(); update(false); renderQs(); window.scrollTo(0, 0);
+  renderControls(); renderTable(); update(false); renderQs(); window.scrollTo(0, 0);
 }
 function renderFinish() {
   const st = stats(); const box = $('#finish');
@@ -519,15 +566,16 @@ const NOT = { 'x-axis': 'r<sub>x-axis</sub>', 'y-axis': 'r<sub>y-axis</sub>', 'y
 window.ACTIVITY = {
   id: 'reflections', title: 'Reflections Discovery',
   intro: '<p>In this activity you will discover the rules for <b>reflections</b>, find out how the line of reflection is related to each point and its image, and find out what a reflection keeps the same.</p>',
-  summary: '<p>The line of reflection is the <b>perpendicular bisector</b> of every segment joining a point and its image.</p><p>r<sub>x-axis</sub>: (x, y) → (x, −y) &nbsp; r<sub>y-axis</sub>: (x, y) → (−x, y) &nbsp; r<sub>y = x</sub>: (x, y) → (y, x) &nbsp; r<sub>y = −x</sub>: (x, y) → (−y, −x) &nbsp; r<sub>(0, 0)</sub>: (x, y) → (−x, −y)</p><p>Over x = a or y = b: count to the line, then go the same distance on the other side.</p><p>A reflection over a line preserves distance and angle measure (a <b>rigid motion</b>) but <b>reverses orientation</b>.</p>',
+  summary: '<ul><li>The line of reflection is the <b>perpendicular bisector</b> of every segment joining a point and its image.</li><li>r<sub>x-axis</sub>: (x, y) → (x, −y)</li><li>r<sub>y-axis</sub>: (x, y) → (−x, y)</li><li>r<sub>y = x</sub>: (x, y) → (y, x)</li><li>r<sub>y = −x</sub>: (x, y) → (−y, −x)</li><li>r<sub>(0, 0)</sub>: (x, y) → (−x, −y)</li><li>Over x = a or y = b: count to the line, then go the same distance on the other side.</li><li>A reflection over a line preserves distance and angle measure (a <b>rigid motion</b>) but <b>reverses orientation</b>.</li></ul>',
   screens: [
     {
       title: 'Four lines, four rules',
-      text: '<p>Pick a line of reflection. <b>Drag the vertices of △ABC</b> and watch the coordinates of the image. Find the rule for each line. (Switch lines with the buttons.)</p>',
+      text: '<p>Pick a line of reflection. <b>Type coordinates for A, B, and C in the table</b> and watch where the image lands. Choose points that test your guess, then find the rule for each line. (Switch lines with the buttons.)</p>',
       state: { L: 'x-axis', pts: [[1, 2], [5, 2], [2, 6]] },
       controls: [{ t: 'buttons', key: 'L', label: 'Reflect over:', options: LINES4 }],
-      draw: (s) => [LINE(s.L), { t: 'poly', pts: s.pts, cls: 'pre', labels: ABC, drag: dragPts(s) }, { t: 'poly', pts: s.pts.map(p => G.refl(p, s.L)), cls: 'img', labels: pr(ABC) }],
-      info: (s) => `<b>${NOT[s.L]}</b><br>` + coordTable(ABC, s.pts, s.pts.map(p => G.refl(p, s.L))),
+      draw: (s) => [LINE(s.L), { t: 'poly', pts: s.pts, cls: 'pre', labels: ABC }, { t: 'poly', pts: s.pts.map(p => G.refl(p, s.L)), cls: 'img', labels: pr(ABC) }],
+      ptable: { names: ABC, img: (s) => s.pts.map(p => G.refl(p, s.L)) },
+      info: (s) => `Reflecting over: <b>${NOT[s.L]}</b>`,
       qs: [
         { type: 'rule', q: 'Rule for r<sub>x-axis</sub>:', answer: ['x', '-y'] },
         { type: 'rule', q: 'Rule for r<sub>y-axis</sub>:', answer: ['-x', 'y'] },
@@ -537,29 +585,31 @@ window.ACTIVITY = {
     },
     {
       title: 'The line of reflection',
-      text: '<p>Turn on the segments that join each point to its image. Drag the points and look at how each segment meets the line of reflection.</p>',
+      text: '<p>Turn on the segments that join each point to its image. Change the coordinates in the table and look at how each segment meets the line of reflection.</p>',
       state: { L: 'y=-x', pts: [[1, 2], [5, 2], [2, 6]], segs: true },
       controls: [{ t: 'buttons', key: 'L', label: 'Reflect over:', options: LINES4 }, { t: 'toggle', key: 'segs', text: 'Show segments AA′, BB′, CC′ and their midpoints' }],
       draw: (s) => {
-        const im = s.pts.map(p => G.refl(p, s.L)); const sh = [LINE(s.L), { t: 'poly', pts: s.pts, cls: 'pre', labels: ABC, drag: dragPts(s) }, { t: 'poly', pts: im, cls: 'img', labels: pr(ABC) }];
+        const im = s.pts.map(p => G.refl(p, s.L)); const sh = [LINE(s.L), { t: 'poly', pts: s.pts, cls: 'pre', labels: ABC }, { t: 'poly', pts: im, cls: 'img', labels: pr(ABC) }];
         if (s.segs) s.pts.forEach((p, i) => { const q = im[i]; if (G.same(p, q)) return; const m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; sh.push({ t: 'seg', a: p, b: q, cls: 'aux', dash: true }); sh.push({ t: 'pt', p: m, cls: 'aux' }); const d = G.dist(p, q); const u1 = [(p[0] - q[0]) / d, (p[1] - q[1]) / d]; const u2 = [-u1[1], u1[0]]; sh.push({ t: 'right', p: m, u1, u2, cls: 'aux' }); });
         return sh;
       },
+      ptable: { names: ABC, img: (s) => s.pts.map(p => G.refl(p, s.L)) },
       info: (s) => { const im = s.pts.map(p => G.refl(p, s.L)); return s.pts.map((p, i) => `${ABC[i]} to line: ${r2(G.dist(p, [(p[0] + im[i][0]) / 2, (p[1] + im[i][1]) / 2]))} &nbsp; ${ABC[i]}′ to line: ${r2(G.dist(im[i], [(p[0] + im[i][0]) / 2, (p[1] + im[i][1]) / 2]))}`).join('<br>'); },
       qs: [
         { type: 'mc', q: 'The segment from a point to its image is ______ to the line of reflection.', choices: ['parallel', 'perpendicular', 'equal', 'tangent'], answer: 1 },
         YN('Is the midpoint of each segment on the line of reflection?', true),
         { type: 'mc', q: 'So the line of reflection is the ______ of every segment joining a point and its image.', choices: ['angle bisector', 'median', 'perpendicular bisector', 'altitude'], answer: 2 },
-        { type: 'mc', q: 'Drag point A onto the line of reflection. What happens to a point that is <b>on</b> the line?', choices: ['It moves twice as far.', 'It stays where it is (it is its own image).', 'It moves to the origin.', 'It disappears.'], answer: 1 },
+        { type: 'mc', q: 'Change the coordinates of A so that A is <b>on</b> the line of reflection. What happens to a point that is <b>on</b> the line?', choices: ['It moves twice as far.', 'It stays where it is (it is its own image).', 'It moves to the origin.', 'It disappears.'], answer: 1 },
       ],
     },
     {
       title: 'Reflecting through a point',
-      text: '<p>Now reflect △ABC <b>through the origin</b> O. Each point goes straight through O and the same distance out the other side.</p>',
+      text: '<p>Now reflect △ABC <b>through the origin</b> O. Each point goes straight through O and the same distance out the other side. Type new coordinates in the table to test your rule.</p>',
       state: { pts: [[1, 2], [5, 2], [2, 6]], segs: true },
       controls: [{ t: 'toggle', key: 'segs', text: 'Show segments AA′, BB′, CC′' }],
-      draw: (s) => { const im = s.pts.map(p => G.refl(p, 'origin')); const sh = [LINE('origin'), { t: 'poly', pts: s.pts, cls: 'pre', labels: ABC, drag: dragPts(s) }, { t: 'poly', pts: im, cls: 'img', labels: pr(ABC) }]; if (s.segs) s.pts.forEach((p, i) => sh.push({ t: 'seg', a: p, b: im[i], cls: 'aux', dash: true })); return sh; },
-      info: (s) => `<b>r<sub>(0, 0)</sub></b><br>` + coordTable(ABC, s.pts, s.pts.map(p => G.refl(p, 'origin'))) + `<br>A→B→C: ${G.orient(s.pts)} &nbsp; A′→B′→C′: ${G.orient(s.pts.map(p => G.refl(p, 'origin')))}`,
+      draw: (s) => { const im = s.pts.map(p => G.refl(p, 'origin')); const sh = [LINE('origin'), { t: 'poly', pts: s.pts, cls: 'pre', labels: ABC }, { t: 'poly', pts: im, cls: 'img', labels: pr(ABC) }]; if (s.segs) s.pts.forEach((p, i) => sh.push({ t: 'seg', a: p, b: im[i], cls: 'aux', dash: true })); return sh; },
+      ptable: { names: ABC, img: (s) => s.pts.map(p => G.refl(p, 'origin')) },
+      info: (s) => `<b>r<sub>(0, 0)</sub></b><br>A→B→C: ${G.orient(s.pts)} &nbsp; A′→B′→C′: ${G.orient(s.pts.map(p => G.refl(p, 'origin')))}`,
       qs: [
         { type: 'rule', q: 'Rule for a reflection through the origin:', answer: ['-x', '-y'] },
         { type: 'mc', q: 'O is the ______ of each segment AA′, BB′, CC′.', choices: ['endpoint', 'midpoint', 'perpendicular bisector', 'vertex'], answer: 1 },
@@ -569,11 +619,11 @@ window.ACTIVITY = {
     },
     {
       title: 'Lines x = a and y = b',
-      text: '<p>For a vertical line x = a or a horizontal line y = b there is no simple rule. <b>Count</b> from each point to the line, then go the same distance on the other side. Explore with the slider, then answer.</p>',
+      text: '<p>For a vertical line x = a or a horizontal line y = b there is no simple rule. <b>Count</b> from each point to the line, then go the same distance on the other side. Explore with the slider and the table, then answer.</p>',
       state: { kind: 'x', a: 1, pts: [[-4, 1], [-1, 1], [-1, 5]] },
       controls: [{ t: 'buttons', key: 'kind', label: 'Line:', options: [['x', 'x = a (vertical)'], ['y', 'y = b (horizontal)']] }, { t: 'slider', key: 'a', label: 'a or b =', min: -6, max: 6 }],
-      draw: (s) => { const L = s.kind === 'x' ? { x: s.a } : { y: s.a }; return [LINE(L), { t: 'poly', pts: s.pts, cls: 'pre', labels: ABC, drag: dragPts(s) }, { t: 'poly', pts: s.pts.map(p => G.refl(p, L)), cls: 'img', labels: pr(ABC) }]; },
-      info: (s) => { const L = s.kind === 'x' ? { x: s.a } : { y: s.a }; return coordTable(ABC, s.pts, s.pts.map(p => G.refl(p, L))); },
+      draw: (s) => { const L = s.kind === 'x' ? { x: s.a } : { y: s.a }; return [LINE(L), { t: 'poly', pts: s.pts, cls: 'pre', labels: ABC }, { t: 'poly', pts: s.pts.map(p => G.refl(p, L)), cls: 'img', labels: pr(ABC) }]; },
+      ptable: { names: ABC, img: (s) => { const L = s.kind === 'x' ? { x: s.a } : { y: s.a }; return s.pts.map(p => G.refl(p, L)); } },
       qs: [
         { type: 'mc', q: 'When you reflect over a vertical line x = a, which coordinate stays the same?', choices: ['x', 'y', 'both', 'neither'], answer: 1 },
         { type: 'mc', q: 'When you reflect over a horizontal line y = b, which coordinate stays the same?', choices: ['x', 'y', 'both', 'neither'], answer: 0 },
@@ -596,10 +646,11 @@ window.ACTIVITY = {
     },
     {
       title: 'What is preserved?',
-      text: '<p>Drag the vertices of △ABC and compare the measurements. Pay close attention to the <b>order of the vertices</b>.</p>',
+      text: '<p>Change the coordinates of △ABC in the table and compare the measurements. Pay close attention to the <b>order of the vertices</b>.</p>',
       state: { L: 'y-axis', pts: [[2, 1], [7, 2], [4, 6]] },
       controls: [{ t: 'buttons', key: 'L', label: 'Reflect over:', options: LINES4 }],
-      draw: (s) => [LINE(s.L), { t: 'poly', pts: s.pts, cls: 'pre', labels: ABC, drag: dragPts(s) }, { t: 'poly', pts: s.pts.map(p => G.refl(p, s.L)), cls: 'img', labels: pr(ABC) }],
+      draw: (s) => [LINE(s.L), { t: 'poly', pts: s.pts, cls: 'pre', labels: ABC }, { t: 'poly', pts: s.pts.map(p => G.refl(p, s.L)), cls: 'img', labels: pr(ABC) }],
+      ptable: { names: ABC, img: (s) => s.pts.map(p => G.refl(p, s.L)) },
       info: (s) => measureHTML(s.pts, s.pts.map(p => G.refl(p, s.L))),
       qs: [
         ...presQs({ dist: true, ang: true, orient: false, cong: true }),
