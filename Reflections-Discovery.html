@@ -614,8 +614,8 @@ const LINES4 = [['x-axis', 'x-axis'], ['y-axis', 'y-axis'], ['y=x', 'y = x'], ['
 const NOT = { 'x-axis': 'r<sub>x-axis</sub>', 'y-axis': 'r<sub>y-axis</sub>', 'y=x': 'r<sub>y = x</sub>', 'y=-x': 'r<sub>y = −x</sub>', origin: 'r<sub>(0, 0)</sub>' };
 window.ACTIVITY = {
   id: 'reflections-v2', title: 'Reflections Discovery',
-  intro: '<p>In this activity you will discover the rules for <b>reflections</b>, find out how the line of reflection is related to each point and its image, and find out what a reflection keeps the same.</p>',
-  summary: '<ul><li>The line of reflection is the <b>perpendicular bisector</b> of every segment joining a point and its image.</li><li>r<sub>x-axis</sub>: (x, y) → (x, −y)</li><li>r<sub>y-axis</sub>: (x, y) → (−x, y)</li><li>r<sub>y = x</sub>: (x, y) → (y, x)</li><li>r<sub>y = −x</sub>: (x, y) → (−y, −x)</li><li>r<sub>(0, 0)</sub>: (x, y) → (−x, −y)</li><li>Over x = a or y = b: count to the line, then go the same distance on the other side.</li><li>A reflection over a line preserves distance and angle measure (a <b>rigid motion</b>) but <b>reverses orientation</b>.</li></ul>',
+  intro: '<p>In this activity you will discover the rules for <b>reflections</b> and find out how the line of reflection is related to each point and its image.</p>',
+  summary: '<ul><li>The line of reflection is the <b>perpendicular bisector</b> of every segment joining a point and its image.</li><li>r<sub>x-axis</sub>: (x, y) → (x, −y)</li><li>r<sub>y-axis</sub>: (x, y) → (−x, y)</li><li>r<sub>y = x</sub>: (x, y) → (y, x)</li><li>r<sub>y = −x</sub>: (x, y) → (−y, −x)</li><li>r<sub>(0, 0)</sub>: (x, y) → (−x, −y)</li><li>Over x = a or y = b: count to the line, then go the same distance on the other side.</li></ul>',
   screens: [
     ...[
       ['x-axis', 'the x-axis', ['x', '-y'], null],
@@ -690,30 +690,6 @@ window.ACTIVITY = {
         { type: 'mc', q: 'When you reflect over a horizontal line y = b, which coordinate stays the same?', choices: ['x', 'y', 'both', 'neither'], answer: 0 },
         { type: 'click', q: 'Now count. Reflect B(−1, 1) over the line <b>x = 1</b>. Click where B′ goes. (Set the line to x = 1 to help, or count yourself.)', label: 'B′', answer: [3, 1], hint: 'B is 2 units left of x = 1, so B′ is 2 units right of it.' },
         { type: 'click', q: 'Reflect C(−1, 5) over the line <b>y = −2</b>. Click where C′ goes.', label: 'C′', answer: [-1, -9], hint: 'C is 7 units above y = −2.' },
-      ],
-    },
-    {
-      title: 'Find the line',
-      text: '<p>△DEF was reflected onto △D′E′F′. Try each line until the image matches.</p>',
-      state: { L: 'x-axis' },
-      controls: [{ t: 'buttons', key: 'L', label: 'Try:', options: [...LINES4, ['origin', 'through (0, 0)']] }],
-      draw: (s) => { const pre = [[1, 5], [5, 7], [2, 8]], tg = pre.map(p => G.refl(p, 'y=x')); return [{ t: 'poly', pts: tg, cls: 'target', dash: true, labels: ['D′', 'E′', 'F′'] }, LINE(s.L), { t: 'poly', pts: pre, cls: 'pre', labels: ['D', 'E', 'F'] }, { t: 'poly', pts: pre.map(p => G.refl(p, s.L)), cls: 'img' }]; },
-      info: (s) => `Trying <b>${NOT[s.L]}</b>`,
-      qs: [
-        { type: 'task', q: 'Pick the line that reflects △DEF onto the gray triangle.', check: (s) => s.L === 'y=x', solve: (s) => { s.L = 'y=x'; } },
-        { type: 'mc', q: 'Describe the reflection in words.', choices: ['reflect over the x-axis', 'reflect over the y-axis', 'reflect over the line y = x', 'reflect over the line y = −x'], answer: 2 },
-        { type: 'rule', q: 'Coordinate rule:', answer: ['y', 'x'] },
-      ],
-    },
-    {
-      title: 'What is preserved?',
-      text: '<p>△ABC has been reflected onto △A′B′C′. Compare the two triangles. Count boxes to compare side lengths, and pay close attention to the <b>order of the vertices</b> (A→B→C). Try each line of reflection.</p>',
-      state: { L: 'y-axis', pts: [[3, 1], [8, 2], [7, 5]] },
-      controls: [{ t: 'buttons', key: 'L', label: 'Reflect over:', options: LINES4 }],
-      draw: (s) => [LINE(s.L), { t: 'poly', pts: s.pts, cls: 'pre', labels: ABC }, { t: 'poly', pts: s.pts.map(p => G.refl(p, s.L)), cls: 'img', labels: pr(ABC) }],
-      qs: [
-        ...presQs({ dist: true, ang: true, orient: false, cong: true }),
-        { type: 'mc', q: 'A reflection over a line…', choices: ['keeps orientation the same', 'reverses orientation', 'changes the side lengths', 'changes the angle measures'], answer: 1 },
       ],
     },
   ],
