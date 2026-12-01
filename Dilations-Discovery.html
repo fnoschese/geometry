@@ -498,7 +498,6 @@ function presQs(a) {
     YN('Is <b>angle measure</b> preserved?', a.ang),
     YN('Is <b>orientation</b> preserved? (Does the order of the vertices stay clockwise or counterclockwise?)', a.orient),
     YN('Is <b>parallelism</b> preserved? (Do parallel lines stay parallel?)', true),
-    YN('Is <b>collinearity</b> preserved? (Do points on a line stay on a line?)', true),
     YN('Is the image <b>congruent</b> to the pre-image?', a.cong),
     YN('Is the image <b>similar</b> to the pre-image?', true),
   ];
@@ -593,7 +592,7 @@ window.ACTIVITY = {
       draw: (s) => [{ t: 'pt', p: [0, 0], label: 'O', cls: 'line' }, { t: 'poly', pts: s.pts, cls: 'pre', labels: ABC, drag: dragPts(s) }, { t: 'poly', pts: s.pts.map(p => G.dil(p, s.k)), cls: 'img', labels: pr(ABC) }],
       info: (s) => measureHTML(s.pts, s.pts.map(p => G.dil(p, s.k))),
       qs: [
-        ...presQs({ dist: false, ang: true, orient: true, cong: false }).map((q, i) => i === 0 ? Object.assign(q, { q: 'Is <b>distance</b> preserved? (Think about k ≠ 1.)' }) : i === 5 ? Object.assign(q, { q: 'Is the image <b>congruent</b> to the pre-image? (Think about k ≠ 1.)' }) : q),
+        ...presQs({ dist: false, ang: true, orient: true, cong: false }).map((q, i) => i === 0 ? Object.assign(q, { q: 'Is <b>distance</b> preserved? (Think about k ≠ 1.)' }) : i === 4 ? Object.assign(q, { q: 'Is the image <b>congruent</b> to the pre-image? (Think about k ≠ 1.)' }) : q),
         { type: 'mc', q: 'A dilation is not a rigid motion because it does not preserve…', choices: ['angle measure', 'distance', 'orientation', 'parallel lines'], answer: 1 },
       ],
     },
