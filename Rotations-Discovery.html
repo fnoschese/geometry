@@ -17,7 +17,7 @@ header h1{margin:0;font-size:20px}
 .step.cur{outline:3px solid var(--gold);outline-offset:1px}
 .step.fin{background:#fff3c4}
 #main{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(320px,.95fr);gap:16px;padding:16px;max-width:1300px;margin:0 auto}
-@media (max-width:900px){#main{grid-template-columns:1fr;padding:10px}}
+@media (max-width:900px){#main{grid-template-columns:minmax(0,1fr);padding:10px}}
 .card{background:var(--card);border-radius:12px;box-shadow:0 1px 4px rgba(0,0,0,.08);padding:14px 16px}
 #gridcard{align-self:start;position:sticky;top:120px}
 @media (max-width:900px){#gridcard{position:static}}
@@ -67,6 +67,27 @@ input[type=range]{width:min(260px,60vw);accent-color:var(--purple)}
 .legend{font-size:14px;color:var(--muted);margin-top:4px}
 .sw{display:inline-block;width:14px;height:4px;vertical-align:middle;margin:0 4px 0 10px}
 sub{font-size:72%}
+#ptable{margin:10px 0;overflow-x:auto}
+#ptable table.tight th,#ptable table.tight td{padding:4px 5px}
+#ptable table.tight input{width:38px;font-size:16px;padding:4px 2px}
+#ptable table.tight th,#ptable table.tight td{font-size:15px}
+#ptable table.tight th.arrowc,#ptable table.tight td.arrowc{padding:0 2px}
+#ptable{max-width:100%}
+#ptable table{border-collapse:collapse}
+#ptable th,#ptable td{border:1px solid #d9d2ea;padding:4px 10px;text-align:center;white-space:nowrap}
+#ptable th{background:#f1ecfa;color:var(--purple)}
+#ptable input{width:56px;font-size:17px;padding:4px;border:1.5px solid #aaa;border-radius:6px;text-align:center}
+#ptable input.err{border-color:var(--bad);background:#fdecea}
+#ptable input.good{border-color:var(--good);background:#e6f4ea}
+#ptable input:disabled{color:#222;-webkit-text-fill-color:#222;opacity:1;font-weight:700}
+#ptable input:disabled:placeholder-shown{background:#f2f2f2;font-weight:400;border-color:#ccc}
+#ptable button:disabled{opacity:.45;cursor:default}
+#ptable input::placeholder{color:#aaa;-webkit-text-fill-color:#aaa;font-weight:400}
+#ptable .arrowc{border:0;background:none;color:var(--muted)}
+#ptable .mark{border:0;background:none;min-width:22px;font-size:18px}
+#ptable td.img{font-weight:700}
+#ptable .tnote{font-size:14px;color:var(--muted);margin-top:4px}
+.summary ul{margin:6px 0;padding-left:22px}.summary li{margin:6px 0}
 </style>
 </head>
 <body>
@@ -77,7 +98,7 @@ sub{font-size:72%}
 <div id="main">
 <div class="card" id="gridcard"><svg id="grid" xmlns="http://www.w3.org/2000/svg"></svg><div id="gridnote"></div>
 <div class="legend"><span class="sw" style="background:#4b2e83"></span>pre-image<span class="sw" style="background:#b8860b"></span>image<span id="legendmid"></span></div></div>
-<div class="card"><h2 id="stitle"></h2><div id="stext"></div><div id="controls"></div><div id="info"></div><div id="qs"></div>
+<div class="card"><h2 id="stitle"></h2><div id="stext"></div><div id="controls"></div><div id="ptable"></div><div id="info"></div><div id="qs"></div>
 <div class="navrow"><button id="prev">← Back</button><button id="next">Next →</button></div></div>
 </div>
 <div id="finish" style="display:none"></div>
@@ -172,7 +193,7 @@ function makeView(range) {
   const [x0, x1, y0, y1] = range; const W = 600, pad = 26; const u = (W - 2 * pad) / (x1 - x0);
   return { x0, x1, y0, y1, u, W, H: 2 * pad + (y1 - y0) * u, X: (x) => pad + (x - x0) * u, Y: (y) => pad + (y1 - y) * u, ix: (px) => x0 + (px - pad) / u, iy: (py) => y1 - (py - pad) / u };
 }
-const COLORS = { pre: '#4b2e83', img: '#b8860b', mid: '#1b7f79', target: '#9a9a9a', ghost: '#9a9a9a', line: '#c0392b', aux: '#555', click: '#1565c0' };
+const COLORS = { bad: '#c62828', pre: '#4b2e83', img: '#b8860b', mid: '#1b7f79', target: '#9a9a9a', ghost: '#9a9a9a', line: '#c0392b', aux: '#555', click: '#1565c0' };
 
 function clipLine(a, b, v) { // infinite line through a,b clipped to view
   const dx = b[0] - a[0], dy = b[1] - a[1]; const ts = [];
@@ -200,7 +221,24 @@ function renderSVG() {
     if (v.y0 < 0 && v.y1 > 0) sv('text', { x: v.X(v.x1) - 4, y: v.Y(0) - 6, 'font-size': 14, 'font-style': 'italic', 'text-anchor': 'end' }, gg).textContent = 'x';
     if (v.x0 < 0 && v.x1 > 0) sv('text', { x: v.X(0) + 7, y: v.Y(v.y1) + 13, 'font-size': 14, 'font-style': 'italic' }, gg).textContent = 'y';
   }
-  const shapes = scr.draw(S) || [];
+  const preMode = !!(scr.ptable && scr.ptable.preBlank);
+  if (preMode) {
+    S.animF = animFrac(); const pts0 = S[scr.ptable.key || 'pts'];
+    S.preRowOk = (S.preOk || scr.ptable.rotateBtn) ? pts0.map(() => true) : pts0.map((q, a) => !!S.preG && [0, 1].every(b => parseNum(S.preG[a][b]) === q[b]));
+    S.imgRowOk = S.animF >= 1 ? tblRows().map(r => r.ok === true) : pts0.map(() => false);
+  }
+  if (scr.table || scr.anim) S.animF = animFrac();
+  let shapes = scr.draw(S) || [];
+  if (preMode && !S.preOk) {
+    shapes = shapes.filter(sh => sh.cls !== 'img' && !sh.needImg && !sh.animImg);
+  } else if (preMode && S.animF < 1) {
+    shapes = shapes.filter(sh => !sh.needImg);
+  } else if (scr.ptable && !tblDone()) {
+    if (!preMode) shapes = shapes.filter(sh => sh.cls !== 'img' && !sh.needImg);
+    const rows = tblRows(), nm = scr.ptable.names || ABC_;
+    if (!preMode && rows.every(r => r.g)) shapes.push({ t: 'poly', pts: rows.map(r => r.g), cls: 'bad', dash: true, w: 2 });
+    rows.forEach((r, i) => { if (r.g && inView(r.g) && !(preMode && r.ok)) shapes.push({ t: 'pt', p: r.g, label: preMode ? null : nm[i] + '′', cls: r.ok ? 'img' : 'bad', big: true }); });
+  }
   // click-question markers
   for (const q of qList()) {
     const st = store.q[q.key];
@@ -213,14 +251,16 @@ function renderSVG() {
     if (sh.t === 'poly' || sh.t === 'path') {
       const P = sh.pts; if (!P || !P.length) continue;
       const d = P.map((p, i) => (i ? 'L' : 'M') + v.X(p[0]) + ',' + v.Y(p[1])).join('') + (sh.t === 'poly' && !sh.open ? 'Z' : '');
-      sv('path', { d, fill: sh.fill ? c : (sh.cls === 'pre' ? 'rgba(75,46,131,0.10)' : sh.cls === 'img' ? 'rgba(184,134,11,0.14)' : sh.cls === 'mid' ? 'rgba(27,127,121,0.10)' : 'none'), 'fill-opacity': sh.fill ? 0.35 : 1, stroke: c, 'stroke-width': sh.w || 2.5, 'stroke-dasharray': sh.dash ? '7 5' : 'none', 'stroke-linejoin': 'round' }, gg);
+      sv('path', { d, fill: sh.fill ? c : (sh.cls === 'pre' ? 'rgba(75,46,131,0.10)' : sh.cls === 'img' ? 'rgba(184,134,11,0.14)' : sh.cls === 'mid' ? 'rgba(27,127,121,0.10)' : (sh.cls === 'ghost' && sh.segCls) ? 'rgba(154,154,154,0.10)' : 'none'), 'fill-opacity': sh.fill ? 0.35 : 1, stroke: sh.segCls ? 'none' : c, 'stroke-width': sh.w || 2.5, 'stroke-dasharray': sh.dash ? '7 5' : 'none', 'stroke-linejoin': 'round' }, gg);
+      if (sh.segCls) P.forEach((p, i) => { const q = P[(i + 1) % P.length]; sv('line', { x1: v.X(p[0]), y1: v.Y(p[1]), x2: v.X(q[0]), y2: v.Y(q[1]), stroke: col(sh.segCls[i]), 'stroke-width': sh.w || 2.5, 'stroke-linecap': 'round' }, gg); });
       if (sh.labels) {
         const cx = P.reduce((a, p) => a + p[0], 0) / P.length, cy = P.reduce((a, p) => a + p[1], 0) / P.length;
         P.forEach((p, i) => {
           if (!sh.labels[i]) return;
           let dx = p[0] - cx, dy = p[1] - cy; const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
-          sv('circle', { cx: v.X(p[0]), cy: v.Y(p[1]), r: 4, fill: c }, gg);
-          const t = sv('text', { x: v.X(p[0]) + dx * 16, y: v.Y(p[1]) - dy * 16 + 5, 'font-size': 15, 'font-weight': 700, 'text-anchor': 'middle', fill: c, stroke: '#fff', 'stroke-width': 4, 'paint-order': 'stroke' }, gg);
+          const vc = sh.vCls ? col(sh.vCls[i]) : c;
+          sv('circle', { cx: v.X(p[0]), cy: v.Y(p[1]), r: 4, fill: vc }, gg);
+          const t = sv('text', { x: v.X(p[0]) + dx * 16, y: v.Y(p[1]) - dy * 16 + 5, 'font-size': 15, 'font-weight': 700, 'text-anchor': 'middle', fill: vc, stroke: '#fff', 'stroke-width': 4, 'paint-order': 'stroke' }, gg);
           t.textContent = sh.labels[i];
           if (sh.drag) handles.push({ p, cb: (np) => sh.drag(i, np) });
         });
@@ -255,8 +295,9 @@ function renderSVG() {
     const c = sv('circle', { cx: v.X(hd.p[0]), cy: v.Y(hd.p[1]), r: 15, fill: 'rgba(75,46,131,0.12)', stroke: 'rgba(75,46,131,0.55)', 'stroke-width': 1.5, class: 'handle' }, svg);
     c.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); dragCb = hd.cb; svg.setPointerCapture(e.pointerId); });
   }
-  $('#gridnote').innerHTML = handles.length ? 'Drag the shaded circles to move points.' : '';
+  $('#gridnote').innerHTML = handles.length ? 'Drag the shaded circles to move points.' : (preMode && !S.preOk) ? (scr.ptable.rotateBtn ? 'Click <b>Rotate △ABC</b> to watch it turn.' : 'Type the coordinates of A, B, and C in the table.') : (preMode && S.animF < 1) ? 'Watch △ABC rotate…' : (scr.ptable ? (tblDone() ? (scr.ptable.noTest ? 'All image points are correct!' : 'All image points are correct! Change A, B, or C to test your rule again.') : 'Your image points show on the grid: gold if correct, red if not yet.') : '');
   const cq = activeClick();
+  if (scr.note) $('#gridnote').innerHTML = scr.note(S);
   $('#gridnote').innerHTML += cq ? ` <b class="clicknote">Click the grid to place ${cq.label || 'the point'}.</b>` : '';
 }
 function svgPoint(e) {
@@ -267,6 +308,8 @@ function snap(p) { const st = (ACT.screens[cur].snap || 1); return [Math.round(p
 function inView(p) { return p[0] >= view.x0 && p[0] <= view.x1 && p[1] >= view.y0 && p[1] <= view.y1; }
 
 // ---------------- questions ----------------
+window.runAnim = runAnim; window.parseNum = parseNum; window.inView = (p) => inView(p);
+window.qOk = (j) => !!(store.q[cur + ':' + j] || {}).ok;
 function qList() { const scr = ACT.screens[cur]; if (!scr || !scr.qs) return []; return scr.qs.map((q, i) => Object.assign(q, { key: cur + ':' + i })); }
 function activeClick() { return qList().find(q => q.type === 'click' && !(store.q[q.key] && store.q[q.key].ok)) || null; }
 const ans = (q) => (typeof q.answer === 'function' ? q.answer(S) : q.answer);
@@ -309,6 +352,7 @@ function record(q, ok, val) {
 function renderQs() {
   const box = $('#qs'); box.innerHTML = '';
   qList().forEach((q, qi) => {
+    if (q.after && !q.after.every(j => (store.q[cur + ':' + j] || {}).ok)) return;
     const st = store.q[q.key] || {};
     const div = h('div', { class: 'q' + (st.ok ? ' ok' : '') });
     div.appendChild(h('div', { class: 'qtext' }, q.q));
@@ -323,7 +367,7 @@ function renderQs() {
       if ((store.q[q.key] || {}).hint) hintSpan.innerHTML = 'Hint: ' + hintFor(q); else fb.appendChild(b);
       fb.appendChild(hintSpan);
     };
-    const submit = (val) => { const ok = checkQ(q, val); record(q, ok, val); refreshNav(); renderQs(); if (q.type === 'click') renderSVG(); };
+    const submit = (val) => { const ok = checkQ(q, val); record(q, ok, val); refreshNav(); renderQs(); renderSVG(); };
     if (q.type === 'mc') {
       const row = h('div', { class: 'choices' });
       q.choices.forEach((c, i) => {
@@ -362,6 +406,98 @@ function renderQs() {
   });
 }
 
+// ---------------- pre-image entry + rotation animation (ptable.preBlank) ----------------
+const ANIM_MS = 2200;
+function animFrac() { if (!S || !S.preOk) return 0; if (!S.animStart) return 1; const t = Math.min(1, (Date.now() - S.animStart) / ANIM_MS); return t * t * (3 - 2 * t); }
+window.animFrac = animFrac;
+function runAnim() {
+  const scr0 = ACT.screens[cur], S0 = S;
+  const loop = () => { if (S !== S0 || ACT.screens[cur] !== scr0) return; renderSVG(); if (animFrac() < 1) requestAnimationFrame(loop); else { renderTable(); update(false); } };
+  requestAnimationFrame(loop);
+}
+// ---------------- coordinate table (students type the image) ----------------
+let tableFill = null;
+const ABC_ = ['A', 'B', 'C'];
+function tblGuess() { const T = ACT.screens[cur].ptable; S.guess = S.guess || {}; const k = T.gkey ? T.gkey(S) : 'k'; const n = S[T.key || 'pts'].length; if (!S.guess[k]) S.guess[k] = Array.from({ length: n }, () => ['', '']); (T.given || []).forEach(i => { const q = T.img(S)[i]; S.guess[k][i] = [String(q[0]), String(q[1])]; }); return S.guess[k]; }
+function tblRows() { // [{g:[x,y]|null, ok:bool|null}]
+  const T = ACT.screens[cur].ptable; const im = T.img(S); const g = tblGuess();
+  return im.map((q, i) => { const x = parseNum(g[i][0]), y = parseNum(g[i][1]); if (isNaN(x) || isNaN(y)) return { g: null, ok: null }; return { g: [x, y], ok: Math.abs(x - q[0]) < 1e-6 && Math.abs(y - q[1]) < 1e-6 }; });
+}
+function tblDone() { const scr = ACT.screens[cur]; if (!scr || !scr.ptable) return true; return tblRows().every(r => r.ok); }
+window.tblDone = tblDone;
+function renderTable() {
+  const scr = ACT.screens[cur]; const box = $('#ptable'); box.innerHTML = ''; tableFill = null;
+  if (scr.table) { box.style.display = ''; scr.table(box, S, { h, num, parseNum, update: () => update(false), redraw: renderSVG, rerender: renderTable, anim: () => { S.preOk = true; S.animStart = Date.now(); renderTable(); update(false); runAnim(); } }); return; }
+  const T = scr.ptable; if (!T) { box.style.display = 'none'; return; }
+  box.style.display = '';
+  const key = T.key || 'pts', names = T.names || ABC_, pts = S[key];
+  const [x0, x1, y0, y1] = scr.range || [-10, 10, -10, 10];
+  const preLock = !!(T.preBlank && !T.rotateBtn && !S.preOk); const imgLock = !!(T.preBlank && animFrac() < 1);
+  if (preLock && !S.preG) S.preG = pts.map(() => ['', '']);
+  const tbl = h('table');
+  tbl.appendChild(h('tr', {}, '<th>Point</th><th>x</th><th>y</th><th class="arrowc"></th><th>Image</th><th>x</th><th>y</th><th></th>'));
+  const gIns = [], marks = [];
+  pts.forEach((p, i) => {
+    const tr = h('tr');
+    tr.appendChild(h('td', { class: 'pre' }, names[i]));
+    [0, 1].forEach(j => {
+      const td = h('td'); const inp = h('input', { type: 'text', autocomplete: 'off', 'aria-label': names[i] + (j ? ' y' : ' x') });
+      if (preLock) {
+        inp.value = S.preG[i][j];
+        const mark = () => { const v = parseNum(inp.value); inp.classList.toggle('good', inp.value !== '' && v === p[j]); inp.classList.toggle('err', inp.value !== '' && v !== p[j]); };
+        mark();
+        inp.addEventListener('input', () => {
+          S.preG[i][j] = inp.value; mark(); renderSVG();
+          if (pts.every((q, a) => [0, 1].every(b => parseNum(S.preG[a][b]) === q[b]))) { S.preOk = true; S.animStart = Date.now(); renderTable(); update(false); runAnim(); }
+        });
+        inp.addEventListener('focus', () => inp.select());
+        td.appendChild(inp); tr.appendChild(td);
+        return;
+      }
+      inp.value = num(p[j]).replace('−', '-'); if ((T.given || []).includes(i)) inp.disabled = true;
+      inp.addEventListener('input', () => {
+        const v = parseNum(inp.value); const lo = j ? y0 : x0, hi = j ? y1 : x1;
+        if (Number.isInteger(v) && v >= lo && v <= hi) { inp.classList.remove('err'); S[key][i][j] = v; update(false); }
+        else inp.classList.add('err');
+      });
+      inp.addEventListener('focus', () => inp.select());
+      td.appendChild(inp); tr.appendChild(td);
+    });
+    tr.appendChild(h('td', { class: 'arrowc' }, '→'));
+    tr.appendChild(h('td', { class: 'img' }, names[i] + '′'));
+    const row = [];
+    [0, 1].forEach(j => {
+      const td = h('td'); const inp = h('input', { type: 'text', autocomplete: 'off', class: 'gin', 'aria-label': names[i] + '′ ' + (j ? 'y' : 'x') });
+      if ((T.given || []).includes(i) || imgLock) inp.disabled = true;
+      inp.addEventListener('input', () => { tblGuess()[i][j] = inp.value; update(false); });
+      td.appendChild(inp); tr.appendChild(td); row.push(inp);
+    });
+    gIns.push(row);
+    const mk = h('td', { class: 'mark' }); marks.push(mk); tr.appendChild(mk);
+    tbl.appendChild(tr);
+  });
+  box.appendChild(tbl);
+  if (T.rotateBtn && !S.preOk) {
+    const nt = h('div', { class: 'tnote' }); const rb2 = h('button', { class: 'check' }, 'Rotate △ABC');
+    rb2.addEventListener('click', () => { const k = T.gkey ? T.gkey(S) : 'k'; S.spun = S.spun || {}; S.spun[k] = true; S.preOk = true; S.animStart = Date.now(); renderTable(); update(false); runAnim(); });
+    nt.appendChild(rb2); nt.appendChild(document.createTextNode(' Then type the coordinates of A′, B′, and C′.')); box.appendChild(nt); tableFill = () => { }; return;
+  }
+  if (preLock || imgLock) { box.appendChild(h('div', { class: 'tnote' }, preLock ? 'Type the coordinates of A, B, and C from the grid. When they are all right, watch the triangle rotate.' : 'Watch the triangle rotate. Then type the coordinates of A′, B′, and C′.')); tableFill = () => { }; return; }
+  const note = h('div', { class: 'tnote' }, T.noTest ? 'Type the coordinates of each image point.' : `Type the coordinates of each image point. Change A, B, and C (whole numbers from ${num(x0)} to ${num(x1)}) to test your rule on new points. `);
+  const rb = h('button', { class: 'link' }, 'Reset points');
+  rb.addEventListener('click', () => { const st0 = typeof scr.state === 'function' ? scr.state() : scr.state; S[key] = JSON.parse(JSON.stringify(st0[key])); renderTable(); update(false); });
+  if (!T.noTest) note.appendChild(rb); box.appendChild(note);
+  tableFill = () => {
+    const g = tblGuess(), rows = tblRows();
+    rows.forEach((r, i) => {
+      gIns[i].forEach((inp, j) => { if (document.activeElement !== inp) inp.value = g[i][j]; inp.classList.toggle('good', r.ok === true); inp.classList.toggle('err', r.ok === false); });
+      marks[i].innerHTML = r.ok === true ? '<span class="good">✓</span>' : r.ok === false ? '<span class="bad">✗</span>' : '';
+    });
+  };
+  tableFill();
+}
+
+
 // ---------------- controls ----------------
 function renderControls() {
   const scr = ACT.screens[cur]; const box = $('#controls'); box.innerHTML = '';
@@ -370,7 +506,7 @@ function renderControls() {
     const row = h('div', { class: 'ctl' });
     if (c.label) row.appendChild(h('span', { class: 'clabel' }, c.label));
     if (c.t === 'buttons') {
-      c.options.forEach(([val, lab]) => { const b = h('button', { class: 'seg' + (S[c.key] === val ? ' on' : '') }, lab); b.addEventListener('click', () => { S[c.key] = val; if (c.on) c.on(S); update(true); }); row.appendChild(b); });
+      c.options.forEach(([val, lab]) => { const b = h('button', { class: 'seg' + (S[c.key] === val ? ' on' : '') }, lab); b.addEventListener('click', () => { const ch = S[c.key] !== val; S[c.key] = val; if (c.on) c.on(S); const T0 = ACT.screens[cur].ptable; if (ch && ACT.screens[cur].table) renderTable(); if (ch && T0 && T0.rotateBtn) { S.preOk = !!(S.spun && S.spun[T0.gkey ? T0.gkey(S) : 'k']); S.animStart = null; renderTable(); } else if (ch && T0 && T0.preBlank && S.preOk) { S.animStart = Date.now(); renderTable(); runAnim(); } update(true); }); row.appendChild(b); });
     } else if (c.t === 'slider') {
       const inp = h('input', { type: 'range', min: c.min, max: c.max, step: c.step || 1, value: S[c.key] });
       const out = h('span', { class: 'sval' }, (c.fmt || num)(S[c.key]));
@@ -387,8 +523,9 @@ function renderControls() {
 }
 function update(rebuildControls) {
   renderSVG();
+  if (tableFill) tableFill();
   const scr = ACT.screens[cur];
-  $('#info').innerHTML = scr.info ? scr.info(S) : ''; $('#info').style.display = scr.info ? '' : 'none';
+  $('#info').innerHTML = scr.info ? ((scr.infoNeedsImg && !tblDone()) ? '<span class="muted">Fill in all of the image coordinates correctly to see this.</span>' : scr.info(S)) : ''; $('#info').style.display = scr.info ? '' : 'none';
   if (rebuildControls) renderControls();
   // tasks auto-check
   let changed = false;
@@ -430,7 +567,7 @@ function go(i) {
   $('#stext').innerHTML = scr.text || '';
   $('#prev').disabled = i === 0;
   $('#next').textContent = i === ACT.screens.length - 1 ? 'Finish →' : 'Next →';
-  renderControls(); update(false); renderQs(); window.scrollTo(0, 0);
+  renderControls(); renderTable(); update(false); renderQs(); window.scrollTo(0, 0);
 }
 function renderFinish() {
   const st = stats(); const box = $('#finish');
@@ -451,10 +588,23 @@ function start() {
   $('#prev').addEventListener('click', () => go(Math.max(0, cur - 1)));
   $('#next').addEventListener('click', () => go(cur + 1));
   const svg = $('#grid');
-  svg.addEventListener('pointermove', (e) => { if (!dragCb) return; const p = snap(svgPoint(e)); if (!inView(p)) return; dragCb(p); update(false); });
-  const end = () => { dragCb = null; };
-  svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', end);
+  // segment drawing (screens with onSegment): press, drag, release; endpoints snap to the grid
+  svg.addEventListener('pointerdown', (e) => {
+    const scr0 = ACT.screens[cur]; if (!scr0 || !scr0.onSegment || dragCb) return;
+    const p = snap(svgPoint(e)); if (!inView(p)) return;
+    e.preventDefault(); S.rubber = [p, p]; svg.setPointerCapture(e.pointerId); renderSVG();
+  });
+  svg.addEventListener('pointermove', (e) => {
+    if (S && S.rubber) { const p = snap(svgPoint(e)); if (inView(p) && !G.same(p, S.rubber[1])) { S.rubber[1] = p; renderSVG(); } return; }
+    if (!dragCb) return; const p = snap(svgPoint(e)); if (!inView(p)) return; dragCb(p); update(false);
+  });
+  const end = () => {
+    dragCb = null;
+    if (S && S.rubber) { const [a, b] = S.rubber; S.rubber = null; const scr0 = ACT.screens[cur]; if (scr0 && scr0.onSegment) scr0.onSegment(S, a, b); update(false); }
+  };
+  svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', () => { if (S) S.rubber = null; dragCb = null; renderSVG(); });
   svg.addEventListener('click', (e) => {
+    const scr0 = ACT.screens[cur]; if (scr0 && scr0.onSegment) return; if (scr0 && scr0.onClick) { const p0 = snap(svgPoint(e)); if (inView(p0)) { scr0.onClick(S, p0); if (scr0.table) renderTable(); update(false); } return; }
     const q = activeClick(); if (!q) return; const p = snap(svgPoint(e)); if (!inView(p)) return;
     const ok = checkQ(q, p); record(q, ok, p); renderSVG(); renderQs(); refreshNav();
   });
@@ -505,92 +655,219 @@ function presQs(a) {
 // generic draggable triangle helper: returns drag fn that writes into s.pts
 const dragPts = (s, key = 'pts') => (i, p) => { s[key][i] = p; };
 
-const ANG3 = [[90, '90°'], [180, '180°'], [270, '270°']];
 const ANGN = [[-90, '−90°'], [-180, '−180°'], [-270, '−270°']];
 const rotWords = (d) => d > 0 ? `${d}° counterclockwise` : d < 0 ? `${-d}° clockwise` : '0°';
+const degTxt = (d) => String(d).replace('-', '−') + '°';
+const O_ = { t: 'pt', p: [0, 0], label: 'O', cls: 'line' };
+const rotStep = () => (!qOk(0) || !qOk(1) || !qOk(2)) ? 0 : (!qOk(3) || !qOk(4) || !qOk(5)) ? 1 : 2;
+// rotating about P: count table helpers
+const PCTR = [2, 1];
+const pcCount = (s, i) => [s.pts[i][0] - PCTR[0], s.pts[i][1] - PCTR[1]];
+const pcTrueRC = (s, i) => G.rot(pcCount(s, i), s.d);
+const pcCntOk = (s, i) => [0, 1].every(j => parseNum(s.cnt[i][j]) === pcCount(s, i)[j]);
+const pcCntAll = (s) => [0, 1, 2].every(i => pcCntOk(s, i));
+const pcRC = (s) => { s.rc[s.d] = s.rc[s.d] || [['', ''], ['', ''], ['', '']]; return s.rc[s.d]; };
+const pcRcOk = (s, i) => [0, 1].every(j => parseNum(pcRC(s)[i][j]) === pcTrueRC(s, i)[j]);
+const pcRcAll = (s) => [0, 1, 2].every(i => pcRcOk(s, i));
+const pcIM = (s) => { s.im[s.d] = s.im[s.d] || [['', ''], ['', ''], ['', '']]; return s.im[s.d]; };
+const pcTrueImg = (s, i) => { const r = pcTrueRC(s, i); return [PCTR[0] + r[0], PCTR[1] + r[1]]; };
+const pcGuess = (s, i) => { const r = pcIM(s)[i], x = parseNum(r[0]), y = parseNum(r[1]); return (isNaN(x) || isNaN(y)) ? null : [x, y]; };
+const pcRowOk = (s, i) => [0, 1].every(j => parseNum(pcIM(s)[i][j]) === pcTrueImg(s, i)[j]);
+// screens where students type the pre-image, watch it rotate, then type the image
+const rotPreDraw = (s) => {
+  const f = s.animF == null ? 1 : s.animF, done = f >= 1;
+  const po = s.preRowOk || [true, true, true], io = (s.imgRowOk || [false, false, false]).map(o => o && done);
+  const edges = (ok) => ok.map((o, i) => o && ok[(i + 1) % ok.length]);
+  const allP = po.every(Boolean), allI = io.every(Boolean);
+  return [O_,
+    { t: 'poly', pts: s.pts, cls: allP ? 'pre' : 'ghost', labels: ABC, vCls: po.map(o => o ? 'pre' : 'ghost'), segCls: edges(po).map(o => o ? 'pre' : 'ghost') },
+    { t: 'poly', pts: s.pts.map(p => G.rot(p, s.d * f)), cls: allI ? 'img' : 'ghost', labels: done ? pr(ABC) : null, vCls: io.map(o => o ? 'img' : 'ghost'), segCls: edges(io).map(o => o ? 'img' : 'ghost'), animImg: true },
+    { t: 'arc', c: [0, 0], a: s.pts[0], deg: s.d, cls: 'aux', needImg: true }];
+};
+// ---------------- count-arrow rotation screens ----------------
+// Each screen: show the x count arrow (type it), then the y count arrow (type it),
+// click Rotate to turn the arrows, click to place the image point, type its coordinates.
+const ROT_TRI = [[1, 3], [5, 8], [1, 7]];
+const caCount = (s, i) => [s.T[i][0] - s.C[0], s.T[i][1] - s.C[1]];
+const caImg = (s, i) => G.rot(s.T[i], s.d, s.C);
+const caVal = (a) => { const x = parseNum(a[0]), y = parseNum(a[1]); return (isNaN(x) || isNaN(y)) ? null : [x, y]; };
+const caXOk = (s, i) => i === s.cv || parseNum(s.cnt[i][0]) === caCount(s, i)[0];
+const caCntOk = (s, i) => { if (i === s.cv) return true; const v = caVal(s.cnt[i]); return !!v && G.same(v, caCount(s, i)); };
+const caBy = (s) => (s.by[s.d] = s.by[s.d] || { im: [['', ''], ['', ''], ['', '']], pl: [null, null, null], spun: [false, false, false] });
+const caPlOk = (s, i) => caBy(s).spun[i] && !(i === caK(s) && caAnimating(s));
+const caImgOk = (s, i) => { if (i === s.cv) return true; const v = caVal(caBy(s).im[i]); return caBy(s).spun[i] && !!v && G.same(v, caImg(s, i)); };
+const caK = (s) => { const k = [0, 1, 2].find(i => !caImgOk(s, i)); return k === undefined ? 3 : k; };
+const caAllDone = (s, d) => { const d0 = s.d; s.d = d; const ok = caK(s) > 2; s.d = d0; return ok; };
+const caAnimating = (s) => s.preOk && animFrac() < 1;
+const caArrows = (pts, cls, extra = {}) => { const out = []; for (let j = 0; j < pts.length - 1; j++) if (!G.same(pts[j], pts[j + 1])) out.push(Object.assign({ t: 'arrow', a: pts[j], b: pts[j + 1], cls, dash: true, w: 2.5 }, extra)); return out; };
+
+function arrowScreen(o) {
+  // o: { title, text, center, cname, tri, angles: [[d,label]...], d0, qs, range }
+  const scr = {
+    title: o.title, text: o.text, range: o.range,
+    state: { C: o.center, T: o.tri, cv: o.cv == null ? null : o.cv, d: o.d0, cnt: [['', ''], ['', ''], ['', '']], by: {}, preOk: false, animStart: null },
+    table: (box, s, api) => {
+      const { h } = api, pn = api.parseNum, k = caK(s), b = caBy(s), N = o.cname, atO = s.C[0] === 0 && s.C[1] === 0;
+      const t1 = h('table', { class: 'tight' });
+      t1.appendChild(h('tr', {}, `<th>Point</th><th colspan="2">1. ${atO ? 'Pre-image' : 'Count from ' + N}</th><th>2.</th><th colspan="3">3. Image</th><th></th>`));
+      const cIns = [], iIns = [], marks = [];
+      const gate = () => [caK(s), ...[0, 1, 2].map(i => caXOk(s, i)), ...[0, 1, 2].map(i => caCntOk(s, i)), ...[0, 1, 2].map(i => caPlOk(s, i))].join();
+      [0, 1, 2].forEach(i => {
+        const tr = h('tr'); if (i > k) tr.style.opacity = '0.45';
+        if (i === s.cv) {
+          tr.style.opacity = ''; tr.appendChild(h('td', { class: 'pre' }, ABC[i] + F(s.T[i])));
+          tr.appendChild(h('td', { colspan: '3', class: 'muted' }, 'center: does not move'));
+          tr.appendChild(h('td', { class: 'img' }, ABC[i] + '′')); tr.appendChild(h('td', { colspan: '2', class: 'img' }, F(s.T[i])));
+          const mk = h('td', { class: 'mark' }); marks.push(mk); tr.appendChild(mk); cIns.push([]); iIns.push([]); t1.appendChild(tr); return;
+        }
+        tr.appendChild(h('td', { class: 'pre' }, atO ? ABC[i] : ABC[i] + F(s.T[i])));
+        const row = []; [0, 1].forEach(j => { const td = h('td'); const inp = h('input', { type: 'text', autocomplete: 'off', placeholder: j ? 'y' : 'x', 'aria-label': `count from ${N} to ${ABC[i]} ${j ? 'y' : 'x'}` });
+          inp.value = s.cnt[i][j]; inp.disabled = i !== k || caCntOk(s, i) || (j === 1 && !caXOk(s, i));
+          inp.addEventListener('input', () => { const was = gate(); s.cnt[i][j] = inp.value; if (gate() !== was) { api.rerender(); api.update(); return; } paint(); api.update(); });
+          inp.addEventListener('focus', () => inp.select()); td.appendChild(inp); tr.appendChild(td); row.push(inp); });
+        cIns.push(row);
+        const bt = h('td'); const btn = h('button', { class: 'check' }, b.spun[i] ? 'Rotated' : 'Rotate ' + ABC[i]);
+        btn.disabled = i !== k || b.spun[i] || !caCntOk(s, i);
+        btn.addEventListener('click', () => { b.spun[i] = true; api.anim(); });
+        bt.appendChild(btn); tr.appendChild(bt);
+        tr.appendChild(h('td', { class: 'img' }, ABC[i] + '′'));
+        const row2 = []; [0, 1].forEach(j => { const td = h('td'); const inp = h('input', { type: 'text', autocomplete: 'off', placeholder: j ? 'y' : 'x', 'aria-label': `${ABC[i]}′ ${j ? 'y' : 'x'}` });
+          inp.value = b.im[i][j]; inp.disabled = !(i === k && caPlOk(s, i));
+          inp.addEventListener('input', () => { const was = gate(); b.im[i][j] = inp.value; if (gate() !== was) { if (caK(s) !== k) { if (caK(s) > 2) { api.anim(); return; } s.preOk = false; s.animStart = null; } api.rerender(); api.update(); return; } paint(); api.update(); });
+          inp.addEventListener('focus', () => inp.select()); td.appendChild(inp); tr.appendChild(td); row2.push(inp); });
+        iIns.push(row2); const mk = h('td', { class: 'mark' }); marks.push(mk); tr.appendChild(mk);
+        t1.appendChild(tr);
+      });
+      box.appendChild(t1);
+      const msg = k > 2 ? '<span class="good">All three image points are right!</span>'
+        : !caXOk(s, k) ? `<b>Step 1:</b> How long is the <b>x</b> arrow from ${N} toward ${ABC[k]}? Right is +, left is −.`
+        : !caCntOk(s, k) ? `<b>Step 1:</b> How long is the <b>y</b> arrow to ${ABC[k]}? Up is +, down is −.`
+        : !b.spun[k] ? `<b>Step 2:</b> Your count is right! Click <b>Rotate ${ABC[k]}</b>.`
+        : caAnimating(s) ? 'Watch the count arrows rotate…'
+        : `<b>Step 3:</b> ${ABC[k]}′ is where the rotated arrows end. Type its coordinates.`;
+      box.appendChild(h('div', { class: 'tnote' }, msg));
+      const paint = () => {
+        cIns.forEach((row, i) => row.forEach((inp, j) => { const v = pn(inp.value), ok = v === caCount(s, i)[j]; inp.classList.toggle('good', inp.value !== '' && ok); inp.classList.toggle('err', inp.value !== '' && !ok); }));
+        iIns.forEach((row, i) => { row.forEach((inp, j) => { const v = pn(inp.value), ok = v === caImg(s, i)[j]; inp.classList.toggle('good', inp.value !== '' && ok); inp.classList.toggle('err', inp.value !== '' && !ok); });
+          marks[i].innerHTML = caImgOk(s, i) ? '<span class="good">✓</span>' : ''; });
+      };
+      paint();
+    },
+    note: (s) => { const k = caK(s), b = caBy(s), N = o.cname; if (k > 2) return caAnimating(s) ? `Watch all of △ABC rotate about ${N}…` : '<span class="good">△A′B′C′ is complete!</span>'; if (!caXOk(s, k)) return `Type the value of the <b>x</b> arrow from ${N} toward ${ABC[k]}.`; if (!caCntOk(s, k)) return `Type the value of the <b>y</b> arrow to ${ABC[k]}.`; if (!b.spun[k]) return `Click Rotate ${ABC[k]}.`; if (caAnimating(s)) return `Watch the count arrows turn about ${N}…`; return `Type the coordinates of ${ABC[k]}′.`; },
+    draw: (s) => {
+      const k = caK(s), b = caBy(s), C = s.C;
+      const f = s.preOk ? (s.animF == null ? 0 : s.animF) : 1;
+      const io = [0, 1, 2].map(i => caImgOk(s, i));
+      const sh = [s.cv == null ? { t: 'pt', p: C, label: o.cname, cls: 'line' } : { t: 'pt', p: C, cls: 'line', big: true }, { t: 'poly', pts: s.T, cls: 'pre', labels: ABC }];
+      if (io.every(Boolean)) {
+        if (caAnimating(s)) sh.push({ t: 'poly', pts: s.T.map(p => G.rot(p, s.d * f, C)), cls: 'ghost', segCls: ['ghost', 'ghost', 'ghost'] });
+        else sh.push({ t: 'poly', pts: [0, 1, 2].map(i => caImg(s, i)), cls: 'img', labels: pr(ABC) });
+      }
+      if (k <= 2) {
+        const c = caCount(s, k), corner = [C[0] + c[0], C[1]];
+        if (!b.spun[k]) {
+          sh.push(...caArrows([C, corner], caXOk(s, k) ? 'pre' : 'aux'));
+          if (caXOk(s, k)) sh.push(...caArrows([corner, s.T[k]], caCntOk(s, k) ? 'pre' : 'aux'));
+        } else {
+          const path = [C, corner, s.T[k]];
+          sh.push(...caArrows(path, 'pre', { w: 2 }));
+          sh.push(...caArrows(path.map(p => G.rot(p, s.d * f, C)), f >= 1 ? 'img' : 'aux'));
+        }
+      }
+      if (!io.every(Boolean) || caAnimating(s)) [0, 1, 2].forEach(i => { if (caPlOk(s, i)) sh.push({ t: 'pt', p: caImg(s, i), label: ABC[i] + '′', cls: io[i] ? 'img' : 'ghost', big: true }); });
+      return sh;
+    },
+    qs: o.qs,
+  };
+  if (o.angles && o.angles.length > 1) scr.controls = [{ t: 'buttons', key: 'd', label: o.alabel || 'Rotate:', options: o.angles, on: (s) => { s.preOk = false; s.animStart = null; } }];
+  return scr;
+}
+const doneTask = (d, words) => ({ type: 'task', q: `Rotate A, B, and C ${words}. All three image points should be gold.`, check: (s) => caAllDone(s, d), hint: 'Type the x arrow, then the y arrow, click Rotate, then type the coordinates of the point where the rotated arrows end.' });
+const ORIGIN_STEPS = (words) => `<p>△ABC will be rotated <b>${words}</b> about the origin O. Do one point at a time:</p><p><b>1.</b> A dashed arrow shows the <b>x count</b> from O. Type its value. Then a second arrow shows the <b>y count</b>. Type its value.<br><b>2.</b> Click <b>Rotate</b> to watch the count arrows turn about O.<br><b>3.</b> The image point appears where the rotated arrows end. Type its coordinates.</p><p>Start with A, then do B and C. Then find the rule.</p>`;
+
 window.ACTIVITY = {
-  id: 'rotations', title: 'Rotations Discovery',
-  intro: '<p>In this activity you will discover the rules for <b>rotations</b> about the origin, learn how to rotate about another point, and find out what a rotation keeps the same.</p>',
-  summary: '<p>A positive angle is counterclockwise; a negative angle is clockwise. If no center is given, the center is the origin.</p><p>R<sub>90°</sub>: (x, y) → (−y, x) &nbsp; R<sub>180°</sub>: (x, y) → (−x, −y) &nbsp; R<sub>270°</sub> = R<sub>−90°</sub>: (x, y) → (y, −x)</p><p>About another point P: count from P to the point, use the rule on the count, then count that much from P.</p><p>A rotation preserves distance, angle measure, and orientation. It is a <b>rigid motion</b>.</p>',
+  id: 'rotations-arrows', title: 'Rotations Discovery',
+  intro: '<p>In this activity you will discover the rules for <b>rotations</b> by rotating the <b>count</b> from the center of rotation to each point. You will rotate about the origin, find out how the center is related to each point and its image, and rotate about a point that is not the origin.</p>',
+  summary: '<ul><li>A positive angle turns <b>counterclockwise</b>; a negative angle turns <b>clockwise</b>. If no center is given, the center is the origin.</li><li>Every point stays the <b>same distance</b> from the center and turns the <b>same angle</b>.</li><li>R<sub>90°</sub>: (x, y) → (−y, x)</li><li>R<sub>180°</sub>: (x, y) → (−x, −y)</li><li>R<sub>270°</sub> = R<sub>−90°</sub>: (x, y) → (y, −x)</li><li>About another point P: count from P to the point, rotate the count with the rule, then count the new amount from P.</li></ul>',
   screens: [
-    {
-      title: 'Counterclockwise about the origin',
-      text: '<p>Pick an angle. <b>Drag the vertices of △ABC</b> and watch the coordinates. Positive angles turn <b>counterclockwise</b>.</p>',
-      state: { d: 90, pts: [[1, 1], [5, 1], [1, 3]], arcs: true },
-      controls: [{ t: 'buttons', key: 'd', label: 'Rotate:', options: ANG3 }, { t: 'toggle', key: 'arcs', text: 'Show the turn' }],
-      draw: (s) => { const im = s.pts.map(p => G.rot(p, s.d)); const sh = [{ t: 'pt', p: [0, 0], label: 'O', cls: 'line' }, { t: 'poly', pts: s.pts, cls: 'pre', labels: ABC, drag: dragPts(s) }, { t: 'poly', pts: im, cls: 'img', labels: pr(ABC) }]; if (s.arcs) sh.push({ t: 'arc', c: [0, 0], a: s.pts[0], deg: s.d, cls: 'aux' }); return sh; },
-      info: (s) => `<b>R<sub>${s.d}°</sub></b><br>` + coordTable(ABC, s.pts, s.pts.map(p => G.rot(p, s.d))),
+    ...[
+      [90, '90° counterclockwise', ['-y', 'x'], 'Look at your table: A(1, 3) → A′. The two numbers switch places, and then one sign changes.', [[1, 3], [5, 8], [1, 7]]],
+      [180, '180°', ['-x', '-y'], null, [[2, 1], [7, 3], [4, 6]]],
+      [270, '270° counterclockwise', ['y', '-x'], 'Like 90°, the two numbers switch places. Which sign changes this time?', [[-1, 2], [-6, 4], [-3, 7]]],
+    ].map(([d, words, rule, hint, tri]) => arrowScreen({
+      title: `Rotate ${words}`, text: ORIGIN_STEPS(words), center: [0, 0], cname: 'O', tri, d0: d,
+      qs: [doneTask(d, words), Object.assign({ type: 'rule', q: `Rule for R<sub>${d}°</sub>:`, answer: rule, after: [0] }, hint ? { hint } : {})],
+    })),
+    arrowScreen({
+      title: 'Clockwise', center: [0, 0], cname: 'O', tri: [[2, -1], [7, -3], [4, -6]], d0: -90, angles: ANGN,
+      text: '<p>A <b>negative</b> angle turns <b>clockwise</b>. Rotate △ABC <b>90° clockwise</b> about O the same way: type the x arrow, type the y arrow, click Rotate, then type the coordinates of the image point. Your counts carry over, so for −180° and −270° you can go straight to Rotate.</p>',
       qs: [
-        { type: 'rule', q: 'Rule for R<sub>90°</sub>:', answer: ['-y', 'x'], hint: 'Look at A(1, 1) → A′ and B(5, 1) → B′. The numbers switch places.' },
-        { type: 'rule', q: 'Rule for R<sub>180°</sub>:', answer: ['-x', '-y'] },
-        { type: 'rule', q: 'Rule for R<sub>270°</sub>:', answer: ['y', '-x'] },
+        doneTask(-90, '90° clockwise'),
+        { type: 'rule', q: 'Rule for R<sub>−90°</sub> (90° clockwise):', answer: ['y', '-x'], after: [0], hint: 'Compare your table with the rules you found. Which counterclockwise rule gave the same image?' },
+        { type: 'mc', q: 'R<sub>−90°</sub> gives the same image as which counterclockwise rotation?', choices: ['R<sub>90°</sub>', 'R<sub>180°</sub>', 'R<sub>270°</sub>'], answer: 2, after: [1] },
+        { type: 'mc', q: 'R<sub>−270°</sub> gives the same image as…', choices: ['R<sub>90°</sub>', 'R<sub>180°</sub>', 'R<sub>270°</sub>'], answer: 0, after: [1], hint: 'Pick −270° and rotate the points, or think: 270° clockwise is the same as how many degrees counterclockwise?' },
+        YN('Do R<sub>180°</sub> and R<sub>−180°</sub> give the same image?', true, { after: [1] }),
+      ],
+    }),
+    {
+      title: 'Every point travels on a circle',
+      text: '<p>△ABC is rotated about the origin O. The dashed circle is centered at O and goes through one point of △ABC. The teal arc shows how that point turns to its image.</p><p><b>Drag A</b> to different spots and watch A′, the circle, and the arc. Then pick B and drag B.</p>',
+      state: { d: 90, sel: 0, pts: [[1, 3], [5, 8], [1, 7]], seen: [{}, {}, {}] },
+      controls: [
+        { t: 'buttons', key: 'sel', label: 'Circle for:', options: [[0, 'A'], [1, 'B'], [2, 'C']] },
+        { t: 'buttons', key: 'd', label: 'Rotate:', options: [[90, '90°'], [180, '180°'], [-90, '−90°']] },
+      ],
+      draw: (s) => {
+        const O = [0, 0], im = s.pts.map(p => G.rot(p, s.d)), P = s.pts[s.sel], Q = im[s.sel], r = G.dist(O, P);
+        const circ = Array.from({ length: 121 }, (_, t) => [r * Math.cos(t * Math.PI / 60), r * Math.sin(t * Math.PI / 60)]);
+        const am = Math.atan2(P[1], P[0]) + s.d * Math.PI / 360, lr = r > 3.5 ? r - 1.2 : r + 1.1, lab = [lr * Math.cos(am), lr * Math.sin(am)];
+        const drag = (i, p) => { if (G.same(p, O)) return; s.pts[i] = p; s.seen[i][p.join(',')] = 1; };
+        return [
+          { t: 'path', pts: circ, cls: 'aux', dash: true, w: 1.5 },
+          { t: 'seg', a: O, b: P, cls: 'pre', dash: true, w: 2 }, { t: 'seg', a: O, b: Q, cls: 'img', dash: true, w: 2 },
+          { t: 'arc', c: O, a: P, deg: s.d, cls: 'mid' },
+          { t: 'text', p: lab, text: Math.abs(s.d) + '°', cls: 'mid', bold: true, size: 16 },
+          O_,
+          { t: 'poly', pts: im, cls: 'img', labels: pr(ABC) },
+          { t: 'poly', pts: s.pts, cls: 'pre', labels: ABC, drag },
+        ];
+      },
+      qs: [
+        { type: 'task', q: 'Show the circle for <b>A</b> and drag A to at least 3 different spots.', check: (s) => Object.keys(s.seen[0]).length >= 3, hint: 'Press on the shaded circle at A and drag it.' },
+        { type: 'mc', q: 'As you drag A, where does A′ always land?', choices: ['On the circle centered at O that goes through A', 'On the line through O and A', 'On the x-axis', 'Somewhere different each time, with no pattern'], answer: 0, after: [0] },
+        { type: 'mc', q: 'So how do OA and OA′ compare?', choices: ['They are equal: both are radii of the same circle.', 'OA′ is always longer.', 'OA′ is always shorter.'], answer: 0, after: [0] },
+        { type: 'mc', q: 'With a 90° rotation, the arc from A to A′ always measures…', choices: ['90°', '45°', '180°', 'It changes as A moves'], answer: 0, after: [0] },
+        { type: 'task', q: 'Now show the circle for <b>B</b> and drag B to at least 3 different spots.', check: (s) => Object.keys(s.seen[1]).length >= 3, hint: 'Click B next to “Circle for,” then drag the shaded circle at B.', after: [1, 2, 3] },
+        { type: 'mc', q: 'B travels on a different circle than A. How does the arc from B to B′ compare to the arc from A to A′?', choices: ['They measure the same angle.', 'B’s arc is a bigger angle.', 'B’s arc is a smaller angle.'], answer: 0, after: [4] },
+        { type: 'mc', q: 'So in a rotation, every point stays the same ______ from the center and turns the same ______.', choices: ['distance; angle', 'angle; distance', 'slope; distance', 'direction; slope'], answer: 0, after: [5] },
       ],
     },
-    {
-      title: 'Clockwise',
-      text: '<p>A <b>negative</b> angle turns <b>clockwise</b>. Compare each clockwise rotation with the counterclockwise rotations you already know.</p>',
-      state: { d: -90, pts: [[1, 1], [5, 1], [1, 3]] },
-      controls: [{ t: 'buttons', key: 'd', label: 'Rotate:', options: [...ANGN, ...ANG3] }],
-      draw: (s) => [{ t: 'pt', p: [0, 0], label: 'O', cls: 'line' }, { t: 'poly', pts: s.pts, cls: 'pre', labels: ABC, drag: dragPts(s) }, { t: 'poly', pts: s.pts.map(p => G.rot(p, s.d)), cls: 'img', labels: pr(ABC) }, { t: 'arc', c: [0, 0], a: s.pts[0], deg: s.d, cls: 'aux' }],
-      info: (s) => `<b>R<sub>${String(s.d).replace('-', '−')}°</sub></b> (${rotWords(s.d)})<br>` + coordTable(ABC, s.pts, s.pts.map(p => G.rot(p, s.d))),
+    arrowScreen({
+      title: 'About a point other than the origin', center: [2, 1], cname: 'P', tri: [[5, 2], [8, 4], [4, 6]], d0: 90, range: [-5, 10, -2, 10],
+      angles: [[90, '90°'], [180, '180°'], [270, '270°'], [-90, '−90°']], alabel: 'Rotate about P:',
+      text: '<p>Now the center of rotation is <b>P(2, 1)</b>. Rotate △ABC <b>90° counterclockwise</b> about P one point at a time:</p><p><b>1.</b> A dashed arrow shows the <b>x count</b> from P. Type its value. Then a second arrow shows the <b>y count</b>. Type its value.<br><b>2.</b> Click <b>Rotate</b> to watch the count arrows turn about P.<br><b>3.</b> The image point appears where the rotated arrows end. Type its coordinates.</p>',
       qs: [
-        { type: 'rule', q: 'Rule for R<sub>−90°</sub> (90° clockwise):', answer: ['y', '-x'] },
-        { type: 'mc', q: 'R<sub>−90°</sub> gives the same image as which counterclockwise rotation?', choices: ['R<sub>90°</sub>', 'R<sub>180°</sub>', 'R<sub>270°</sub>'], answer: 2 },
-        { type: 'mc', q: 'R<sub>−270°</sub> gives the same image as…', choices: ['R<sub>90°</sub>', 'R<sub>180°</sub>', 'R<sub>270°</sub>'], answer: 0 },
-        YN('Do R<sub>180°</sub> and R<sub>−180°</sub> give the same image?', true),
+        doneTask(90, '90° counterclockwise about P'),
+        { type: 'mc', q: 'The count from P to A was (3, 1). After the 90° rotation, the count arrows showed…', choices: ['(1, 3)', '(−1, 3)', '(−3, −1)', '(1, −3)'], answer: 1, after: [0] },
+        { type: 'mc', q: 'So rotating about P turns a count (x, y) into (−y, x), the same rule as R<sub>90°</sub>. To find A′, you then…', choices: ['use (−y, x) as the coordinates of A′', 'count (−1, 3) from P', 'count (−1, 3) from the origin', 'count (−1, 3) from A'], answer: 1, after: [1] },
+        { type: 'mc', q: 'Does the rule (−y, x) work by itself when the center is not the origin?', choices: ['Yes', 'No, you have to count from the center first'], answer: 1, after: [2] },
       ],
-    },
-    {
-      title: 'What stays the same in a turn?',
-      text: '<p>Turn on the segments from the center O to A and to A′. Drag A around.</p>',
-      state: { d: 90, pts: [[3, 1], [7, 1], [3, 4]] },
-      controls: [{ t: 'buttons', key: 'd', label: 'Rotate:', options: [...ANG3, ...ANGN] }],
-      draw: (s) => { const im = s.pts.map(p => G.rot(p, s.d)); return [{ t: 'pt', p: [0, 0], label: 'O', cls: 'line' }, { t: 'seg', a: [0, 0], b: s.pts[0], cls: 'pre', w: 1.5, dash: true }, { t: 'seg', a: [0, 0], b: im[0], cls: 'img', w: 1.5, dash: true }, { t: 'poly', pts: s.pts, cls: 'pre', labels: ABC, drag: dragPts(s) }, { t: 'poly', pts: im, cls: 'img', labels: pr(ABC) }]; },
-      info: (s) => { const a = s.pts[0], a1 = G.rot(a, s.d); return `OA = ${r2(G.dist([0, 0], a))} &nbsp; OA′ = ${r2(G.dist([0, 0], a1))} &nbsp; m∠AOA′ = ${G.dist(a, [0, 0]) ? r2(G.ang(a, [0, 0], a1)) : '—'}°`; },
+    }),
+    arrowScreen({
+      title: 'About a vertex', center: [2, 2], cname: 'A', cv: 0, tri: [[2, 2], [6, 3], [3, 6]], d0: -90, range: [-4, 10, -4, 10],
+      angles: [[-90, '90° clockwise'], [90, '90° counterclockwise'], [180, '180°']], alabel: 'Rotate about A:',
+      text: '<p>On the Regents, the center of rotation is often a <b>vertex</b> of the figure. Rotate △ABC <b>90° clockwise about vertex A</b>. A is the center, so it does not move: A′ = A. Do B and C the same way as before:</p><p><b>1.</b> Type the <b>x count</b> and the <b>y count</b> from A.<br><b>2.</b> Click <b>Rotate</b> to watch the count arrows turn about A.<br><b>3.</b> The image point appears where the rotated arrows end. Type its coordinates.</p>',
       qs: [
-        { type: 'mc', q: 'How do OA and OA′ compare?', choices: ['OA′ is longer', 'OA′ is shorter', 'They are equal'], answer: 2 },
-        { type: 'mc', q: 'With R<sub>90°</sub>, what is m∠AOA′?', choices: ['45°', '90°', '180°', 'It depends on where A is'], answer: 1 },
-        { type: 'mc', q: 'Every point turns the same ______ about the center of rotation.', choices: ['distance', 'angle', 'direction', 'slope'], answer: 1 },
+        doneTask(-90, '90° clockwise about A'),
+        { type: 'mc', q: 'Where is A′?', choices: ['At the origin', 'In the same place as A', 'On the x-axis', 'It depends on the angle'], answer: 1, after: [0] },
+        { type: 'mc', q: 'Regents style: which describes the transformation that maps △ABC onto △A′B′C′?', choices: ['a rotation of 90° clockwise about A', 'a rotation of 90° counterclockwise about A', 'a rotation of 90° clockwise about the origin', 'a rotation of 180° about A'], answer: 0, after: [1] },
+        { type: 'mc', q: 'How can you tell which point is the center of a rotation about a vertex?', choices: ['It is the vertex that did not move (it is its own image).', 'It is always A.', 'It is the vertex closest to the origin.', 'It is the midpoint of BB′.'], answer: 0, after: [2] },
       ],
-    },
-    {
-      title: 'About a point other than the origin',
-      text: '<p>Here the center of rotation is <b>P(2, 1)</b>. Turn on "counting" to see the steps: (1) count from P to the point, (2) use the rotation rule on the count, (3) count that much from P.</p>',
-      state: { d: 90, pts: [[5, 3], [6, 3], [5, 5]], count: true },
-      controls: [{ t: 'buttons', key: 'd', label: 'Rotate about P:', options: [...ANG3, [-90, '−90°']] }, { t: 'toggle', key: 'count', text: 'Show counting for A' }],
-      draw: (s) => { const P = [2, 1]; const im = s.pts.map(p => G.rot(p, s.d, P)); const sh = [{ t: 'pt', p: P, label: 'P', cls: 'line' }, { t: 'poly', pts: s.pts, cls: 'pre', labels: ABC, drag: dragPts(s) }, { t: 'poly', pts: im, cls: 'img', labels: pr(ABC) }]; if (s.count) { const A = s.pts[0], A1 = im[0]; sh.push({ t: 'seg', a: P, b: [A[0], P[1]], cls: 'pre', w: 2, dash: true }, { t: 'seg', a: [A[0], P[1]], b: A, cls: 'pre', w: 2, dash: true }, { t: 'seg', a: P, b: [A1[0], P[1]], cls: 'img', w: 2, dash: true }, { t: 'seg', a: [A1[0], P[1]], b: A1, cls: 'img', w: 2, dash: true }); } return sh; },
-      info: (s) => { const P = [2, 1], A = s.pts[0], A1 = G.rot(A, s.d, P); const c = [A[0] - P[0], A[1] - P[1]], c1 = [A1[0] - P[0], A1[1] - P[1]]; return `P to A: ${F(c)} &nbsp;→&nbsp; P to A′: ${F(c1)}<br>A${F(A)} → A′${F(A1)}`; },
-      qs: [
-        { type: 'mc', q: 'With R<sub>90°</sub>, the count from P to A is (3, 2). The R<sub>90°</sub> rule turns that count into…', choices: ['(2, 3)', '(−2, 3)', '(−3, −2)', '(2, −3)'], answer: 1 },
-        { type: 'click', q: 'Use the steps: rotate B(4, −1) 90° counterclockwise about P(2, 1). Click where B′ goes.', label: 'B′', answer: [4, 3], hint: 'P to B is (2, −2). The R<sub>90°</sub> rule makes it (2, 2). Count (2, 2) from P.' },
-        { type: 'click', q: 'Rotate C(5, −2) 180° about P(2, 1). Click where C′ goes.', label: 'C′', answer: [-1, 4], hint: 'P to C is (3, −3). The R<sub>180°</sub> rule makes it (−3, 3).' },
-        { type: 'mc', q: 'Does the rule (−y, x) work by itself when the center is not the origin?', choices: ['Yes', 'No, you have to count from the center first'], answer: 1 },
-      ],
-    },
-    {
-      title: 'Find the rotation',
-      text: '<p>△NQS was rotated about the origin onto the gray triangle. Try each rotation until the image matches.</p>',
-      state: { d: 90 },
-      controls: [{ t: 'buttons', key: 'd', label: 'Try:', options: [...ANG3, [-90, '−90°']] }],
-      draw: (s) => { const pre = [[2, 1], [6, 1], [6, 3]], tg = pre.map(p => G.rot(p, 180)); return [{ t: 'poly', pts: tg, cls: 'target', dash: true, labels: ['N′', 'Q′', 'S′'] }, { t: 'pt', p: [0, 0], label: 'O', cls: 'line' }, { t: 'poly', pts: pre, cls: 'pre', labels: ['N', 'Q', 'S'] }, { t: 'poly', pts: pre.map(p => G.rot(p, s.d)), cls: 'img' }]; },
-      qs: [
-        { type: 'task', q: 'Pick the rotation that maps △NQS onto the gray triangle.', check: (s) => Math.abs(s.d) === 180, solve: (s) => { s.d = 180; } },
-        { type: 'mc', q: 'Describe it in words.', choices: ['rotate 90° counterclockwise about the origin', 'rotate 180° about the origin', 'rotate 90° clockwise about the origin', 'reflect over the x-axis'], answer: 1 },
-        { type: 'rule', q: 'Coordinate rule:', answer: ['-x', '-y'] },
-      ],
-    },
-    {
-      title: 'What is preserved?',
-      text: '<p>Drag the vertices of △ABC and compare the measurements.</p>',
-      state: { d: 90, pts: [[2, 1], [7, 2], [4, 6]] },
-      controls: [{ t: 'buttons', key: 'd', label: 'Rotate:', options: [...ANG3, [-90, '−90°']] }],
-      draw: (s) => [{ t: 'pt', p: [0, 0], label: 'O', cls: 'line' }, { t: 'poly', pts: s.pts, cls: 'pre', labels: ABC, drag: dragPts(s) }, { t: 'poly', pts: s.pts.map(p => G.rot(p, s.d)), cls: 'img', labels: pr(ABC) }],
-      info: (s) => measureHTML(s.pts, s.pts.map(p => G.rot(p, s.d))),
-      qs: presQs({ dist: true, ang: true, orient: true, cong: true }),
-    },
+    }),
   ],
 };
 </script>
+
 <script>document.getElementById('title2').textContent=ACTIVITY.title;if(ACTIVITY.mid)document.getElementById('legendmid').innerHTML='<span class="sw" style="background:#1b7f79"></span>'+ACTIVITY.mid;</script>
 </body>
 </html>
