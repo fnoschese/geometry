@@ -67,6 +67,19 @@ input[type=range]{width:min(260px,60vw);accent-color:var(--purple)}
 .legend{font-size:14px;color:var(--muted);margin-top:4px}
 .sw{display:inline-block;width:14px;height:4px;vertical-align:middle;margin:0 4px 0 10px}
 sub{font-size:72%}
+#ptable{margin:10px 0}
+#ptable table{border-collapse:collapse}
+#ptable th,#ptable td{border:1px solid #d9d2ea;padding:4px 10px;text-align:center;white-space:nowrap}
+#ptable th{background:#f1ecfa;color:var(--purple)}
+#ptable input{width:56px;font-size:17px;padding:4px;border:1.5px solid #aaa;border-radius:6px;text-align:center}
+#ptable input.err{border-color:var(--bad);background:#fdecea}
+#ptable input.good{border-color:var(--good);background:#e6f4ea}
+#ptable input:disabled{color:#222;-webkit-text-fill-color:#222;opacity:1;font-weight:700}
+#ptable .arrowc{border:0;background:none;color:var(--muted)}
+#ptable .mark{border:0;background:none;min-width:22px;font-size:18px}
+#ptable td.img{font-weight:700}
+#ptable .tnote{font-size:14px;color:var(--muted);margin-top:4px}
+.summary ul{margin:6px 0;padding-left:22px}.summary li{margin:6px 0}
 </style>
 </head>
 <body>
@@ -77,7 +90,7 @@ sub{font-size:72%}
 <div id="main">
 <div class="card" id="gridcard"><svg id="grid" xmlns="http://www.w3.org/2000/svg"></svg><div id="gridnote"></div>
 <div class="legend"><span class="sw" style="background:#4b2e83"></span>pre-image<span class="sw" style="background:#b8860b"></span>image<span id="legendmid"></span></div></div>
-<div class="card"><h2 id="stitle"></h2><div id="stext"></div><div id="controls"></div><div id="info"></div><div id="qs"></div>
+<div class="card"><h2 id="stitle"></h2><div id="stext"></div><div id="controls"></div><div id="ptable"></div><div id="info"></div><div id="qs"></div>
 <div class="navrow"><button id="prev">← Back</button><button id="next">Next →</button></div></div>
 </div>
 <div id="finish" style="display:none"></div>
@@ -172,7 +185,7 @@ function makeView(range) {
   const [x0, x1, y0, y1] = range; const W = 600, pad = 26; const u = (W - 2 * pad) / (x1 - x0);
   return { x0, x1, y0, y1, u, W, H: 2 * pad + (y1 - y0) * u, X: (x) => pad + (x - x0) * u, Y: (y) => pad + (y1 - y) * u, ix: (px) => x0 + (px - pad) / u, iy: (py) => y1 - (py - pad) / u };
 }
-const COLORS = { pre: '#4b2e83', img: '#b8860b', mid: '#1b7f79', target: '#9a9a9a', ghost: '#9a9a9a', line: '#c0392b', aux: '#555', click: '#1565c0' };
+const COLORS = { bad: '#c62828', pre: '#4b2e83', img: '#b8860b', mid: '#1b7f79', target: '#9a9a9a', ghost: '#9a9a9a', line: '#c0392b', aux: '#555', click: '#1565c0' };
 
 function clipLine(a, b, v) { // infinite line through a,b clipped to view
   const dx = b[0] - a[0], dy = b[1] - a[1]; const ts = [];
@@ -200,7 +213,13 @@ function renderSVG() {
     if (v.y0 < 0 && v.y1 > 0) sv('text', { x: v.X(v.x1) - 4, y: v.Y(0) - 6, 'font-size': 14, 'font-style': 'italic', 'text-anchor': 'end' }, gg).textContent = 'x';
     if (v.x0 < 0 && v.x1 > 0) sv('text', { x: v.X(0) + 7, y: v.Y(v.y1) + 13, 'font-size': 14, 'font-style': 'italic' }, gg).textContent = 'y';
   }
-  const shapes = scr.draw(S) || [];
+  let shapes = scr.draw(S) || [];
+  if (scr.ptable && !tblDone()) {
+    shapes = shapes.filter(sh => sh.cls !== 'img' && !sh.needImg);
+    const rows = tblRows(), nm = scr.ptable.names || ABC_;
+    if (rows.every(r => r.g)) shapes.push({ t: 'poly', pts: rows.map(r => r.g), cls: 'bad', dash: true, w: 2 });
+    rows.forEach((r, i) => { if (r.g && inView(r.g)) shapes.push({ t: 'pt', p: r.g, label: nm[i] + '′', cls: r.ok ? 'img' : 'bad', big: true }); });
+  }
   // click-question markers
   for (const q of qList()) {
     const st = store.q[q.key];
@@ -255,8 +274,9 @@ function renderSVG() {
     const c = sv('circle', { cx: v.X(hd.p[0]), cy: v.Y(hd.p[1]), r: 15, fill: 'rgba(75,46,131,0.12)', stroke: 'rgba(75,46,131,0.55)', 'stroke-width': 1.5, class: 'handle' }, svg);
     c.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); dragCb = hd.cb; svg.setPointerCapture(e.pointerId); });
   }
-  $('#gridnote').innerHTML = handles.length ? 'Drag the shaded circles to move points.' : '';
+  $('#gridnote').innerHTML = handles.length ? 'Drag the shaded circles to move points.' : (scr.ptable ? (tblDone() ? 'All image points are correct! Change A, B, or C to test your rule again.' : 'Your image points show on the grid: gold if correct, red if not yet.') : '');
   const cq = activeClick();
+  if (scr.note) $('#gridnote').innerHTML = scr.note(S);
   $('#gridnote').innerHTML += cq ? ` <b class="clicknote">Click the grid to place ${cq.label || 'the point'}.</b>` : '';
 }
 function svgPoint(e) {
@@ -362,6 +382,68 @@ function renderQs() {
   });
 }
 
+// ---------------- coordinate table (students type the image) ----------------
+let tableFill = null;
+const ABC_ = ['A', 'B', 'C'];
+function tblGuess() { const T = ACT.screens[cur].ptable; S.guess = S.guess || {}; const k = T.gkey ? T.gkey(S) : 'k'; const n = S[T.key || 'pts'].length; if (!S.guess[k]) S.guess[k] = Array.from({ length: n }, () => ['', '']); (T.given || []).forEach(i => { const q = T.img(S)[i]; S.guess[k][i] = [String(q[0]), String(q[1])]; }); return S.guess[k]; }
+function tblRows() { // [{g:[x,y]|null, ok:bool|null}]
+  const T = ACT.screens[cur].ptable; const im = T.img(S); const g = tblGuess();
+  return im.map((q, i) => { const x = parseNum(g[i][0]), y = parseNum(g[i][1]); if (isNaN(x) || isNaN(y)) return { g: null, ok: null }; return { g: [x, y], ok: Math.abs(x - q[0]) < 1e-6 && Math.abs(y - q[1]) < 1e-6 }; });
+}
+function tblDone() { const scr = ACT.screens[cur]; if (!scr || !scr.ptable) return true; return tblRows().every(r => r.ok); }
+window.tblDone = tblDone;
+function renderTable() {
+  const scr = ACT.screens[cur]; const box = $('#ptable'); box.innerHTML = ''; tableFill = null;
+  const T = scr.ptable; if (!T) { box.style.display = 'none'; return; }
+  box.style.display = '';
+  const key = T.key || 'pts', names = T.names || ABC_, pts = S[key];
+  const [x0, x1, y0, y1] = scr.range || [-10, 10, -10, 10];
+  const tbl = h('table');
+  tbl.appendChild(h('tr', {}, '<th>Point</th><th>x</th><th>y</th><th class="arrowc"></th><th>Image</th><th>x</th><th>y</th><th></th>'));
+  const gIns = [], marks = [];
+  pts.forEach((p, i) => {
+    const tr = h('tr');
+    tr.appendChild(h('td', { class: 'pre' }, names[i]));
+    [0, 1].forEach(j => {
+      const td = h('td'); const inp = h('input', { type: 'text', autocomplete: 'off', 'aria-label': names[i] + (j ? ' y' : ' x') });
+      inp.value = num(p[j]).replace('−', '-'); if ((T.given || []).includes(i)) inp.disabled = true;
+      inp.addEventListener('input', () => {
+        const v = parseNum(inp.value); const lo = j ? y0 : x0, hi = j ? y1 : x1;
+        if (Number.isInteger(v) && v >= lo && v <= hi) { inp.classList.remove('err'); S[key][i][j] = v; update(false); }
+        else inp.classList.add('err');
+      });
+      inp.addEventListener('focus', () => inp.select());
+      td.appendChild(inp); tr.appendChild(td);
+    });
+    tr.appendChild(h('td', { class: 'arrowc' }, '→'));
+    tr.appendChild(h('td', { class: 'img' }, names[i] + '′'));
+    const row = [];
+    [0, 1].forEach(j => {
+      const td = h('td'); const inp = h('input', { type: 'text', autocomplete: 'off', class: 'gin', 'aria-label': names[i] + '′ ' + (j ? 'y' : 'x') });
+      if ((T.given || []).includes(i)) inp.disabled = true;
+      inp.addEventListener('input', () => { tblGuess()[i][j] = inp.value; update(false); });
+      td.appendChild(inp); tr.appendChild(td); row.push(inp);
+    });
+    gIns.push(row);
+    const mk = h('td', { class: 'mark' }); marks.push(mk); tr.appendChild(mk);
+    tbl.appendChild(tr);
+  });
+  box.appendChild(tbl);
+  const note = h('div', { class: 'tnote' }, `Type the coordinates of each image point. Change A, B, and C (whole numbers from ${num(x0)} to ${num(x1)}) to test your rule on new points. `);
+  const rb = h('button', { class: 'link' }, 'Reset points');
+  rb.addEventListener('click', () => { const st0 = typeof scr.state === 'function' ? scr.state() : scr.state; S[key] = JSON.parse(JSON.stringify(st0[key])); renderTable(); update(false); });
+  note.appendChild(rb); box.appendChild(note);
+  tableFill = () => {
+    const g = tblGuess(), rows = tblRows();
+    rows.forEach((r, i) => {
+      gIns[i].forEach((inp, j) => { if (document.activeElement !== inp) inp.value = g[i][j]; inp.classList.toggle('good', r.ok === true); inp.classList.toggle('err', r.ok === false); });
+      marks[i].innerHTML = r.ok === true ? '<span class="good">✓</span>' : r.ok === false ? '<span class="bad">✗</span>' : '';
+    });
+  };
+  tableFill();
+}
+
+
 // ---------------- controls ----------------
 function renderControls() {
   const scr = ACT.screens[cur]; const box = $('#controls'); box.innerHTML = '';
@@ -387,8 +469,9 @@ function renderControls() {
 }
 function update(rebuildControls) {
   renderSVG();
+  if (tableFill) tableFill();
   const scr = ACT.screens[cur];
-  $('#info').innerHTML = scr.info ? scr.info(S) : ''; $('#info').style.display = scr.info ? '' : 'none';
+  $('#info').innerHTML = scr.info ? ((scr.infoNeedsImg && !tblDone()) ? '<span class="muted">Fill in all of the image coordinates correctly to see this.</span>' : scr.info(S)) : ''; $('#info').style.display = scr.info ? '' : 'none';
   if (rebuildControls) renderControls();
   // tasks auto-check
   let changed = false;
@@ -430,7 +513,7 @@ function go(i) {
   $('#stext').innerHTML = scr.text || '';
   $('#prev').disabled = i === 0;
   $('#next').textContent = i === ACT.screens.length - 1 ? 'Finish →' : 'Next →';
-  renderControls(); update(false); renderQs(); window.scrollTo(0, 0);
+  renderControls(); renderTable(); update(false); renderQs(); window.scrollTo(0, 0);
 }
 function renderFinish() {
   const st = stats(); const box = $('#finish');
@@ -451,10 +534,23 @@ function start() {
   $('#prev').addEventListener('click', () => go(Math.max(0, cur - 1)));
   $('#next').addEventListener('click', () => go(cur + 1));
   const svg = $('#grid');
-  svg.addEventListener('pointermove', (e) => { if (!dragCb) return; const p = snap(svgPoint(e)); if (!inView(p)) return; dragCb(p); update(false); });
-  const end = () => { dragCb = null; };
-  svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', end);
+  // segment drawing (screens with onSegment): press, drag, release; endpoints snap to the grid
+  svg.addEventListener('pointerdown', (e) => {
+    const scr0 = ACT.screens[cur]; if (!scr0 || !scr0.onSegment || dragCb) return;
+    const p = snap(svgPoint(e)); if (!inView(p)) return;
+    e.preventDefault(); S.rubber = [p, p]; svg.setPointerCapture(e.pointerId); renderSVG();
+  });
+  svg.addEventListener('pointermove', (e) => {
+    if (S && S.rubber) { const p = snap(svgPoint(e)); if (inView(p) && !G.same(p, S.rubber[1])) { S.rubber[1] = p; renderSVG(); } return; }
+    if (!dragCb) return; const p = snap(svgPoint(e)); if (!inView(p)) return; dragCb(p); update(false);
+  });
+  const end = () => {
+    dragCb = null;
+    if (S && S.rubber) { const [a, b] = S.rubber; S.rubber = null; const scr0 = ACT.screens[cur]; if (scr0 && scr0.onSegment) scr0.onSegment(S, a, b); update(false); }
+  };
+  svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', () => { if (S) S.rubber = null; dragCb = null; renderSVG(); });
   svg.addEventListener('click', (e) => {
+    const scr0 = ACT.screens[cur]; if (scr0 && scr0.onSegment) return; if (scr0 && scr0.onClick) { const p0 = snap(svgPoint(e)); if (inView(p0)) { scr0.onClick(S, p0); update(false); } return; }
     const q = activeClick(); if (!q) return; const p = snap(svgPoint(e)); if (!inView(p)) return;
     const ok = checkQ(q, p); record(q, ok, p); renderSVG(); renderQs(); refreshNav();
   });
@@ -505,65 +601,109 @@ function presQs(a) {
 // generic draggable triangle helper: returns drag fn that writes into s.pts
 const dragPts = (s, key = 'pts') => (i, p) => { s[key][i] = p; };
 
+const LINE = (L) => {
+  if (L === 'x-axis') return { t: 'line', a: [-10, 0], b: [10, 0], cls: 'line', label: 'x-axis', w: 3 };
+  if (L === 'y-axis') return { t: 'line', a: [0, -10], b: [0, 10], cls: 'line', label: 'y-axis', w: 3 };
+  if (L === 'y=x') return { t: 'line', a: [-10, -10], b: [10, 10], cls: 'line', label: 'y = x', w: 3 };
+  if (L === 'y=-x') return { t: 'line', a: [10, -10], b: [-10, 10], cls: 'line', label: 'y = −x', w: 3 };
+  if (L === 'origin') return { t: 'pt', p: [0, 0], cls: 'line', label: 'O' };
+  if ('x' in L) return { t: 'line', a: [L.x, -10], b: [L.x, 10], cls: 'line', label: 'x = ' + G.num(L.x), w: 3 };
+  if ('y' in L) return { t: 'line', a: [-10, L.y], b: [10, L.y], cls: 'line', label: 'y = ' + G.num(L.y), w: 3 };
+};
+const LINES4 = [['x-axis', 'x-axis'], ['y-axis', 'y-axis'], ['y=x', 'y = x'], ['y=-x', 'y = −x']];
+const NOT = { 'x-axis': 'r<sub>x-axis</sub>', 'y-axis': 'r<sub>y-axis</sub>', 'y=x': 'r<sub>y = x</sub>', 'y=-x': 'r<sub>y = −x</sub>', origin: 'r<sub>(0, 0)</sub>' };
+const T7 = (p) => G.T(p, 7, -3);
 window.ACTIVITY = {
-  id: 'translations', title: 'Translations Discovery',
-  intro: '<p>In this activity you will discover the rule for a <b>translation</b>, learn its notation, and find out what a translation keeps the same.</p>',
-  summary: '<p>A translation slides every point the same distance in the same direction, along a <b>vector</b> ⟨a, b⟩.</p><p><b>T<sub>a, b</sub>(x, y) = (x + a, y + b)</b></p><p>A translation preserves distance, angle measure, and orientation. It is a <b>rigid motion</b>, so the image is congruent to the pre-image.</p>',
+  id: 'translations-v2', title: 'Translations Discovery',
+  intro: '<p>In this activity you will discover the rule for a <b>translation</b> and learn about vectors and translation notation.</p>',
+  summary: '<ul><li>A translation slides every point the <b>same distance in the same direction</b>, along a <b>vector</b> ⟨a, b⟩.</li><li>T<sub>a, b</sub>: (x, y) → (x + a, y + b)</li><li>a: right is +, left is −. &nbsp;b: up is +, down is −.</li></ul>',
   screens: [
     {
       title: 'A mystery slide',
-      text: '<p>△ABC was slid to make its image △A′B′C′. <b>Drag the vertices of △ABC</b> and watch how the coordinates change.</p>',
+      text: '<p>△ABC slides to a new spot. <b>A′ is done for you.</b> Every point slides the <b>same distance in the same direction</b> as A. <b>Type the coordinates of B′ and C′ in the table.</b> Your points show up on the grid with a ✓ when they are right. Then change B and C to test your rule on new points.</p>',
       state: { pts: [[-6, 1], [-2, 1], [-6, 4]] },
-      draw: (s) => { const im = s.pts.map(p => G.T(p, 7, -3)); return [{ t: 'poly', pts: s.pts, cls: 'pre', labels: ABC, drag: dragPts(s) }, { t: 'poly', pts: im, cls: 'img', labels: pr(ABC) }]; },
-      info: (s) => coordTable(ABC, s.pts, s.pts.map(p => G.T(p, 7, -3))),
+      draw: (s) => { const im = s.pts.map(T7); return [{ t: 'poly', pts: s.pts, cls: 'pre', labels: ABC }, { t: 'poly', pts: im, cls: 'img', labels: pr(ABC) }, { t: 'arrow', a: s.pts[0], b: im[0], cls: 'aux', dash: true }, { t: 'pt', p: [-5, -4], label: 'D', cls: 'pre' }]; },
+      ptable: { names: ABC, given: [0], img: (s) => s.pts.map(T7) },
       qs: [
         { type: 'mc', q: 'How does every <b>x</b>-coordinate change?', choices: ['add 7', 'subtract 7', 'add 3', 'subtract 3', 'stays the same'], answer: 0 },
         { type: 'mc', q: 'How does every <b>y</b>-coordinate change?', choices: ['add 7', 'subtract 7', 'add 3', 'subtract 3', 'stays the same'], answer: 3 },
         { type: 'mc', q: 'Describe the slide in words.', choices: ['7 units left and 3 units up', '7 units right and 3 units down', '3 units right and 7 units down', '7 units right and 3 units up'], answer: 1 },
+        { type: 'rule', q: 'Rule for this translation:', answer: ['x+7', 'y-3'], hint: 'Start with x and y, then show what you add or subtract, like (x + 2, y − 5).' },
+        { type: 'click', q: 'Use your rule on D(−5, −4). Click the grid where D′ goes.', label: 'D′', answer: [2, -7], hint: '(−5 + 7, −4 − 3)' },
       ],
     },
     {
       title: 'Vectors',
-      text: '<p>Turn on the arrows. Each arrow starts at a pre-image point (its <b>tail</b>) and ends at the image point (its <b>head</b>). An arrow like this is called a <b>vector</b>. A vector has a length (its <b>magnitude</b>) and a <b>direction</b>.</p>',
-      state: { pts: [[-6, 1], [-2, 1], [-6, 4]], arrows: true },
-      controls: [{ t: 'toggle', key: 'arrows', text: 'Show arrows from each point to its image' }],
-      draw: (s) => { const im = s.pts.map(p => G.T(p, 7, -3)); const sh = [{ t: 'poly', pts: s.pts, cls: 'pre', labels: ABC, drag: dragPts(s) }, { t: 'poly', pts: im, cls: 'img', labels: pr(ABC) }]; if (s.arrows) s.pts.forEach((p, i) => sh.push({ t: 'arrow', a: p, b: im[i], cls: 'aux', w: 2 })); return sh; },
-      info: (s) => coordTable(ABC, s.pts, s.pts.map(p => G.T(p, 7, -3))),
+      text: '<p>△ABC has been translated onto △A′B′C′. <b>Draw an arrow from A to A′:</b> press on A and drag to A′. The ends snap to the grid. Do the same for B and C.</p><p>An arrow from a pre-image point (its <b>tail</b>) to its image (its <b>head</b>) is called a <b>vector</b>. A vector has a length (its <b>magnitude</b>) and a <b>direction</b>.</p>',
+      state: { pts: [[-6, 1], [-2, 1], [-6, 4]], drawn: [], msg: '', bad: null, rubber: null },
+      controls: [{ t: 'button', text: 'Clear arrows', on: (s) => { s.drawn = []; s.msg = ''; s.bad = null; } }],
+      onSegment: (s, a, b) => {
+        const im = s.pts.map(T7);
+        const hitAt = (p) => { let h = null; s.pts.forEach((q, i) => { if (G.same(q, p)) h = { k: 'pre', i }; }); im.forEach((q, i) => { if (G.same(q, p)) h = { k: 'img', i }; }); return h; };
+        if (G.same(a, b)) { s.msg = 'Press on a vertex and drag to its matching vertex.'; return; }
+        const h1 = hitAt(a), h2 = hitAt(b);
+        if (!h1 || !h2) { s.msg = 'Start and end your arrow on a vertex.'; s.bad = [a, b]; return; }
+        if (h1.k === h2.k) { s.msg = 'Connect a point to its <b>image</b> (A to A′).'; s.bad = [a, b]; return; }
+        const pre = h1.k === 'pre' ? h1 : h2, img = h1.k === 'pre' ? h2 : h1;
+        if (pre.i !== img.i) { s.msg = `${ABC[pre.i]} goes with ${ABC[pre.i]}′, not ${ABC[img.i]}′. Try again.`; s.bad = [a, b]; return; }
+        if (!s.drawn.includes(pre.i)) s.drawn.push(pre.i); s.msg = ''; s.bad = null;
+      },
+      note: (s) => (s.msg ? `<span class="bad">${s.msg}</span> ` : '') + (s.drawn.length < 3 ? 'Press on a vertex and drag to its image to draw an arrow.' : 'All three arrows drawn!'),
+      draw: (s) => {
+        const im = s.pts.map(T7); const sh = [{ t: 'poly', pts: s.pts, cls: 'pre', labels: ABC }, { t: 'poly', pts: im, cls: 'img', labels: pr(ABC) }];
+        s.drawn.forEach(i => sh.push({ t: 'arrow', a: s.pts[i], b: im[i], cls: 'aux', w: 2.5 }));
+        if (s.bad && !s.rubber) sh.push({ t: 'seg', a: s.bad[0], b: s.bad[1], cls: 'bad', dash: true, w: 2 });
+        if (s.rubber) { sh.push({ t: 'seg', a: s.rubber[0], b: s.rubber[1], cls: 'click', w: 2.5 }); sh.push({ t: 'pt', p: s.rubber[0], cls: 'click' }); sh.push({ t: 'pt', p: s.rubber[1], cls: 'click' }); }
+        return sh;
+      },
       qs: [
+        { type: 'task', q: 'Draw all three arrows: A to A′, B to B′, and C to C′.', check: (s) => s.drawn.length === 3, hint: 'Press on A and drag to A′. Then do B and C.' },
         { type: 'mc', q: 'What do you notice about the three arrows?', choices: ['They are the same length and point in the same direction.', 'They are the same length but point in different directions.', 'They point the same direction but have different lengths.', 'They all meet at one point.'], answer: 0 },
         { type: 'coord', q: 'Each arrow goes right 7 and down 3. Write the vector in component form.', open: '⟨', close: '⟩', answer: [7, -3], hint: 'Right is positive, down is negative.' },
-      ],
-    },
-    {
-      title: 'Write the rule',
-      text: '<p>Use what you found to write a rule that works for <b>any</b> point (x, y). Then test your rule by predicting where D(−5, −4) lands.</p>',
-      state: { pts: [[-6, 1], [-2, 1], [-6, 4]] },
-      draw: (s) => { const im = s.pts.map(p => G.T(p, 7, -3)); return [{ t: 'poly', pts: s.pts, cls: 'pre', labels: ABC, drag: dragPts(s) }, { t: 'poly', pts: im, cls: 'img', labels: pr(ABC) }, { t: 'pt', p: [-5, -4], label: 'D', cls: 'pre' }]; },
-      info: (s) => coordTable(ABC, s.pts, s.pts.map(p => G.T(p, 7, -3))),
-      qs: [
-        { type: 'rule', q: 'Coordinate rule:', answer: ['x+7', 'y-3'], hint: 'Start with x and y, then show what you add or subtract.' },
-        { type: 'click', q: 'Use your rule: click the grid where D′ will be.', label: 'D′', answer: [2, -7], hint: '(−5 + 7, −4 − 3)' },
+        YN('Are the arrows parallel to each other?', true),
       ],
     },
     {
       title: 'Notation: T<sub>a, b</sub>',
-      text: '<p>A translation is written <b>T<sub>a, b</sub></b>, where <b>a</b> is the horizontal move and <b>b</b> is the vertical move. Use the sliders to slide △ABC onto the gray target.</p>',
+      text: '<p>A translation is written <b>T<sub>a, b</sub></b>, where <b>a</b> is the horizontal move (right +, left −) and <b>b</b> is the vertical move (up +, down −). <b>Set the sliders to T<sub>−4, 6</sub></b>, then type the coordinates of A′, B′, and C′ in the table.</p>',
+      state: { a: 0, b: 0, pts: [[1, -7], [5, -7], [2, -3]] },
+      controls: [{ t: 'slider', key: 'a', label: 'a (horizontal)', min: -8, max: 8 }, { t: 'slider', key: 'b', label: 'b (vertical)', min: -8, max: 8 }],
+      draw: (s) => [{ t: 'poly', pts: s.pts, cls: 'pre', labels: ABC }, { t: 'poly', pts: s.pts.map(p => G.T(p, s.a, s.b)), cls: 'img', labels: pr(ABC) }],
+      ptable: { names: ABC, gkey: (s) => s.a + ',' + s.b, img: (s) => s.pts.map(p => G.T(p, s.a, s.b)) },
+      info: (s) => `<b>T<sub>${G.num(s.a)}, ${G.num(s.b)}</sub></b> &nbsp; = &nbsp; ${Math.abs(s.a)} unit${Math.abs(s.a) === 1 ? '' : 's'} ${s.a < 0 ? 'left' : 'right'} and ${Math.abs(s.b)} unit${Math.abs(s.b) === 1 ? '' : 's'} ${s.b < 0 ? 'down' : 'up'}`,
+      qs: [
+        { type: 'task', q: 'Set the sliders to T<sub>−4, 6</sub> and fill in the table correctly.', check: (s) => s.a === -4 && s.b === 6 && window.tblDone(), hint: 'a = −4 means 4 units left. b = 6 means 6 units up.' },
+        { type: 'rule', q: 'Rule for T<sub>−4, 6</sub>:', answer: ['x-4', 'y+6'] },
+        { type: 'mc', q: 'For any translation, T<sub>a, b</sub>(x, y) = ?', choices: ['(x + a, y + b)', '(ax, by)', '(x + b, y + a)', '(a, b)'], answer: 0 },
+      ],
+    },
+    {
+      title: 'Hit the target',
+      text: '<p>Use the sliders to slide △ABC onto the gray target.</p>',
       state: { a: 0, b: 0 },
       controls: [{ t: 'slider', key: 'a', label: 'a (horizontal)', min: -8, max: 8 }, { t: 'slider', key: 'b', label: 'b (vertical)', min: -8, max: 8 }],
       draw: (s) => { const pre = [[-5, -4], [-1, -4], [-2, -1]]; const tg = pre.map(p => G.T(p, 6, 5)); return [{ t: 'poly', pts: tg, cls: 'target', dash: true }, { t: 'poly', pts: pre, cls: 'pre', labels: ABC }, { t: 'poly', pts: pre.map(p => G.T(p, s.a, s.b)), cls: 'img', labels: pr(ABC) }]; },
       info: (s) => `<b>T<sub>${G.num(s.a)}, ${G.num(s.b)}</sub></b> &nbsp; = &nbsp; ${Math.abs(s.a)} unit${Math.abs(s.a) === 1 ? '' : 's'} ${s.a < 0 ? 'left' : 'right'} and ${Math.abs(s.b)} unit${Math.abs(s.b) === 1 ? '' : 's'} ${s.b < 0 ? 'down' : 'up'}`,
       qs: [
-        { type: 'task', q: 'Move the sliders until △A′B′C′ lands exactly on the gray target.', check: (s) => s.a === 6 && s.b === 5, solve: (s) => { s.a = 6; s.b = 5; }, hint: 'Count how far A must move to reach the target.' },
+        { type: 'task', q: 'Move the sliders until △A′B′C′ lands exactly on the gray target.', check: (s) => s.a === 6 && s.b === 5, hint: 'Count how far A must move to reach the target.' },
         { type: 'mc', q: 'Which notation describes the translation you found?', choices: ['T<sub>5, 6</sub>', 'T<sub>6, 5</sub>', 'T<sub>−6, −5</sub>', 'T<sub>6, −5</sub>'], answer: 1 },
         { type: 'rule', q: 'Write its coordinate rule.', answer: ['x+6', 'y+5'] },
       ],
     },
     {
       title: 'Work backward',
-      text: '<p>PQRS was translated onto P′Q′R′S′. Draw the vector from P to P′ in your head (or use the arrow), then describe the translation.</p>',
-      state: { arrow: false },
-      controls: [{ t: 'toggle', key: 'arrow', text: 'Show the vector from P to P′' }],
-      draw: (s) => { const pre = [[-7, 6], [-3, 6], [-3, 3], [-7, 3]]; const im = pre.map(p => G.T(p, 5, -8)); const sh = [{ t: 'poly', pts: pre, cls: 'pre', labels: ['P', 'Q', 'R', 'S'] }, { t: 'poly', pts: im, cls: 'img', labels: ['P′', 'Q′', 'R′', 'S′'] }]; if (s.arrow) sh.push({ t: 'arrow', a: pre[0], b: im[0], cls: 'aux' }); return sh; },
+      text: '<p>PQRS was translated onto P′Q′R′S′. <b>Draw vectors</b> to help you: press on any point of the grid and drag to where the arrow should end. The ends snap to the grid. Draw as many vectors as you want, then describe the translation.</p>',
+      state: { vecs: [], rubber: null },
+      controls: [{ t: 'button', text: 'Clear arrows', on: (s) => { s.vecs = []; } }],
+      onSegment: (s, a, b) => { if (!G.same(a, b)) s.vecs.push([a, b]); },
+      note: (s) => 'Press and drag on the grid to draw a vector.' + (s.vecs.length ? ` (${s.vecs.length} drawn)` : ''),
+      draw: (s) => {
+        const pre = [[-7, 6], [-3, 6], [-3, 3], [-7, 3]]; const im = pre.map(p => G.T(p, 5, -8));
+        const sh = [{ t: 'poly', pts: pre, cls: 'pre', labels: ['P', 'Q', 'R', 'S'] }, { t: 'poly', pts: im, cls: 'img', labels: ['P′', 'Q′', 'R′', 'S′'] }];
+        s.vecs.forEach(([a, b]) => sh.push({ t: 'arrow', a, b, cls: 'aux', w: 2.5 }));
+        if (s.rubber) sh.push({ t: 'arrow', a: s.rubber[0], b: s.rubber[1], cls: 'click', w: 2.5 });
+        return sh;
+      },
       qs: [
         { type: 'mc', q: 'Describe the translation in words.', choices: ['5 units left and 8 units up', '8 units right and 5 units down', '5 units right and 8 units down', '5 units right and 8 units up'], answer: 2 },
         { type: 'coord', q: 'Function notation T<sub>a, b</sub>: enter a and b.', pre: 'a, b = ', open: '', close: '', answer: [5, -8] },
@@ -571,17 +711,6 @@ window.ACTIVITY = {
         { type: 'coord', q: 'Do the vector from (0, 0) to (−3, 2) and the vector from (5, 5) to (2, 7) describe the same translation? Write each vector. First vector:', open: '⟨', close: '⟩', answer: [-3, 2] },
         { type: 'coord', q: 'Second vector:', open: '⟨', close: '⟩', answer: [-3, 2] },
         YN('So, do they describe the same translation?', true),
-      ],
-    },
-    {
-      title: 'What is preserved?',
-      text: '<p>Drag the vertices of △ABC into different shapes. Compare the measurements of the pre-image and the image each time.</p>',
-      state: { pts: [[-7, 2], [-2, 1], [-5, 6]] },
-      draw: (s) => { const im = s.pts.map(p => G.T(p, 8, -6)); return [{ t: 'poly', pts: s.pts, cls: 'pre', labels: ABC, drag: dragPts(s) }, { t: 'poly', pts: im, cls: 'img', labels: pr(ABC) }]; },
-      info: (s) => measureHTML(s.pts, s.pts.map(p => G.T(p, 8, -6))),
-      qs: [
-        ...presQs({ dist: true, ang: true, orient: true, cong: true }),
-        { type: 'mc', q: 'A transformation that preserves distance and angle measure is called a…', choices: ['dilation', 'rigid motion', 'scale factor', 'vector'], answer: 1 },
       ],
     },
   ],
