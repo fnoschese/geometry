@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Counting Methods for Transformations</title>
+<style>
+:root{--purple:#4b2e83;--gold:#c99700;--golddk:#8a6500;--ink:#1d1d1f;--muted:#555;--bg:#f6f4fa;--card:#fff;--xc:#00838f;--yc:#d84315;--ln:#1565c0;--good:#1e7d32;--bad:#b3261e}
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,Helvetica,sans-serif;color:var(--ink);background:var(--bg);font-size:18px;line-height:1.45}
+header{background:var(--purple);color:#fff;padding:10px 16px;position:sticky;top:0;z-index:5;box-shadow:0 2px 6px rgba(0,0,0,.15)}
+header h1{margin:0 0 8px;font-size:22px}
+#tabs{display:flex;gap:8px;flex-wrap:wrap}
+.tab{border:2px solid rgba(255,255,255,.7);background:transparent;color:#fff;border-radius:10px;padding:7px 16px;font-size:18px;font-weight:700;cursor:pointer}
+.tab.on{background:var(--gold);border-color:var(--gold);color:#1d1d1f}
+#main{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(340px,.95fr);gap:16px;padding:16px;max-width:1350px;margin:0 auto}
+@media (max-width:900px){#main{grid-template-columns:minmax(0,1fr);padding:10px}}
+.card{background:var(--card);border-radius:12px;box-shadow:0 1px 4px rgba(0,0,0,.08);padding:14px 16px;margin-bottom:14px}
+#gridcard{align-self:start;position:sticky;top:110px}
+@media (max-width:900px){#gridcard{position:static}}
+#grid{width:100%;height:auto;display:block;touch-action:none;user-select:none;-webkit-user-select:none}
+#gridnote{font-size:16px;color:var(--muted);margin-top:6px;min-height:22px}
+#gridnote.warn{color:var(--bad);font-weight:700}
+h2{margin:0 0 6px;font-size:20px;color:var(--purple)}
+.method ol{margin:4px 0 6px 0;padding-left:26px}
+.method li{margin:3px 0}
+.method .note{font-size:16px;color:var(--muted);margin:6px 0 0}
+.ctl{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}
+.clabel{font-weight:700}
+.seg{border:2px solid var(--purple);background:#fff;color:var(--purple);border-radius:8px;padding:5px 12px;font-size:16px;cursor:pointer;font-weight:700}
+.seg.on{background:var(--purple);color:#fff}
+.stp{width:36px;height:36px;border:2px solid var(--purple);background:#fff;color:var(--purple);border-radius:8px;font-size:21px;font-weight:700;cursor:pointer;line-height:1}
+.sval{font-weight:700;min-width:34px;text-align:center;font-size:19px}
+.btn{border:none;background:var(--purple);color:#fff;border-radius:9px;padding:9px 16px;font-size:17px;font-weight:700;cursor:pointer}
+.btn.alt{background:#fff;color:var(--purple);border:2px solid var(--purple)}
+.btn.gold{background:var(--gold);color:#1d1d1f}
+.btn:disabled{opacity:.35;cursor:default}
+.seg:disabled,.stp:disabled{opacity:.35;cursor:default}
+#pracbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.pp{border:2px solid var(--gold);background:#fff;color:#1d1d1f;border-radius:8px;padding:6px 10px;min-width:48px;font-size:18px;font-weight:700;cursor:pointer}
+.pp.on{background:var(--gold)}
+.pp.done{border-color:var(--good);background:#eef8ef}
+.pp.done.on{background:var(--gold)}
+#pracnote{font-size:16px;color:var(--muted);margin:4px 0 0}
+#pracbar{display:none;background:#fff7dd;border:2px solid var(--gold);border-radius:10px;padding:8px 12px;margin-bottom:10px;font-weight:700}
+#notation{font-size:21px;font-weight:700;color:var(--ink)}
+#say{background:#faf8ff;border:2px solid #e3dcf2;border-radius:10px;padding:12px 14px;font-size:21px;line-height:1.5;min-height:110px}
+#say.ok{border-color:var(--good);background:#eef8ef}
+#say.no{border-color:#e9b2ad;background:#fdf1f0}
+#btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+#prog{font-size:15px;color:var(--muted);margin-top:6px}
+table{border-collapse:collapse;width:100%;font-size:18px;margin-top:4px}
+th,td{border-bottom:1px solid #e6e1ef;padding:6px 8px;text-align:left;white-space:nowrap}
+th{color:var(--purple);font-size:16px}
+td.hid{color:#c9c3d6}
+.pre{color:var(--purple);font-weight:700}.img{color:var(--golddk);font-weight:700}
+.xw{color:var(--xc);font-weight:700}.yw{color:var(--yc);font-weight:700}.cw{color:var(--ln);font-weight:700}
+.nw{white-space:nowrap}
+sub{font-size:.7em}
+/* svg */
+.gl{stroke:#e2dfe9;stroke-width:1}
+.ax{stroke:#555;stroke-width:2}
+.tk{font-size:15px;fill:#555}
+.prepoly{fill:rgba(75,46,131,.10);stroke:var(--purple);stroke-width:3;stroke-linejoin:round}
+.imgpoly{fill:rgba(201,151,0,.16);stroke:var(--gold);stroke-width:3;stroke-linejoin:round}
+.ray{stroke:#888;stroke-width:2;stroke-dasharray:6 6}
+.lab{font-size:19px;font-weight:700;paint-order:stroke;stroke:#fff;stroke-width:5px;stroke-linejoin:round}
+.lab.xc{fill:var(--xc)}.lab.yc{fill:var(--yc)}
+.vl{font-size:21px;font-weight:700;paint-order:stroke;stroke:#fff;stroke-width:5px}
+.vl.pre{fill:var(--purple)}.vl.img{fill:var(--golddk)}.vl.cen{fill:var(--ln);font-size:18px}
+.handle{cursor:grab}
+</style>
+</head>
+<body>
+<header>
+  <h1>Counting Methods for Transformations</h1>
+  <div id="tabs">
+    <button class="tab" data-tab="trans">Translations</button>
+    <button class="tab" data-tab="rot">Rotations</button>
+    <button class="tab" data-tab="refl">Reflections</button>
+    <button class="tab" data-tab="dil">Dilations</button>
+    <button class="tab" data-tab="prac">Practice Problems</button>
+  </div>
+</header>
+
+<div id="main">
+  <div class="card" id="gridcard">
+    <svg id="grid" viewBox="0 0 652 652" aria-label="coordinate grid">
+      <defs>
+        <marker id="m-xc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="3.6" markerHeight="3.6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#00838f"/></marker>
+        <marker id="m-yc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="3.6" markerHeight="3.6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#d84315"/></marker>
+      </defs>
+      <g id="bg"></g>
+      <g id="dyn"></g>
+    </svg>
+    <div id="gridnote"></div>
+  </div>
+
+  <div>
+    <div class="card method" id="method"></div>
+
+    <div class="card" id="praccard" style="display:none">
+      <h2>Practice Problems</h2>
+      <p id="pracnote">These match the problems on your handout. Pick a problem, count, then click where each image point goes.</p>
+      <div id="pracbtns"></div>
+    </div>
+
+    <div class="card" id="setupcard">
+      <h2>Set up</h2>
+      <div id="setup"></div>
+      <div class="ctl"><span class="clabel">Mode:</span>
+        <button class="seg" data-mode="show">Show me</button>
+        <button class="seg" data-mode="try">Try it</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div id="pracbar"></div>
+      <div id="say"></div>
+      <div id="btns"></div>
+      <div id="prog"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const N=10,S=30,M=26;
+const sx=x=>M+(x+N)*S, sy=y=>M+(N-y)*S;
+const R1=n=>Math.round(n*1000)/1000;
+const fmt=n=>{n=R1(n);return (n<0?'−':'')+Math.abs(n);};
+const fmtL=n=>{n=R1(n);return Number.isInteger(n)?String(n):String(Math.round(n*10)/10);};
+const P2=(x,y)=>`<span class="nw">(${fmt(x)}, ${fmt(y)})</span>`;
+const pstr=p=>P2(p.x,p.y);
+const NM=['A','B','C'];
+const ANG={'90':'90° counterclockwise','180':'180°','270':'270° counterclockwise','-90':'90° clockwise'};
+const hw=n=>n>0?`${fmt(n)} right`:`${fmt(-n)} left`;
+const vw=n=>n>0?`${fmt(n)} up`:`${fmt(-n)} down`;
+function countWords(dx,dy){const a=[];if(dx)a.push(`<span class="xw">${hw(dx)}</span>`);if(dy)a.push(`<span class="yw">${vw(dy)}</span>`);return a.join(', ')||'0';}
+function rotV(v,a){a=((+a%360)+360)%360;if(a===90)return{x:-v.y,y:v.x};if(a===180)return{x:-v.x,y:-v.y};if(a===270)return{x:v.y,y:-v.x};return{x:v.x,y:v.y};}
+function rotC(v,deg){const r=deg*Math.PI/180,c=Math.cos(r),s=Math.sin(r);return{x:v.x*c-v.y*s,y:v.x*s+v.y*c};}
+const vecWord=v=>v.x?hw(v.x):vw(v.y);
+const kTxt=k=>k===0.5?'½':String(k);
+const hasP=(tab,c)=>tab==='rot'||tab==='dil'||(tab==='refl'&&c.kind==='pt');
+const half=n=>{n=Math.abs(R1(n));const w=Math.floor(n);return n-w>0.01?(w?w:'')+'½':String(w);};
+const diagWord=v=>'diagonally '+(v.y>0?'up':'down')+' and to the '+(v.x>0?'right':'left');
+
+const ST={tab:'trans',mode:'show',s:0,t:1,anim:null,
+  cfg:{
+    trans:{pts:[{x:-6,y:2},{x:-3,y:5},{x:-2,y:1}],a:5,b:-4},
+    rot:{pts:[{x:5,y:2},{x:3,y:5},{x:7,y:4}],P:{x:2,y:1},ang:90},
+    refl:{pts:[{x:-3,y:1},{x:-1,y:5},{x:0,y:-2}],kind:'x',val:2,P:{x:1,y:-1}},
+    dil:{pts:[{x:-3,y:-2},{x:0,y:-3},{x:-4,y:1}],P:{x:-5,y:-4},k:2}
+  },
+  tr:{placed:[0,0,0],hint:0,wrong:null,msg:''},
+  prac:0,pdone:{}
+};
+let PLAN=null, WARN='';
+
+/* ---------- transformation math ---------- */
+function imgOf(tab,c,p){
+  if(tab==='trans')return{x:p.x+c.a,y:p.y+c.b};
+  if(tab==='rot'){const v=rotV({x:p.x-c.P.x,y:p.y-c.P.y},c.ang);return{x:c.P.x+v.x,y:c.P.y+v.y};}
+  if(tab==='refl'){const k=c.kind;
+    if(k==='x')return{x:2*c.val-p.x,y:p.y};if(k==='y')return{x:p.x,y:2*c.val-p.y};
+    if(k==='yx')return{x:p.y,y:p.x};if(k==='ynx')return{x:-p.y,y:-p.x};
+    return{x:2*c.P.x-p.x,y:2*c.P.y-p.y};}
+  return{x:c.P.x+c.k*(p.x-c.P.x),y:c.P.y+c.k*(p.y-c.P.y)};
+}
+const area2=p=>(p[1].x-p[0].x)*(p[2].y-p[0].y)-(p[2].x-p[0].x)*(p[1].y-p[0].y);
+function check(tab,c){
+  if(area2(c.pts)===0)return 'A, B, and C are in a line — move a point to make a triangle.';
+  for(let i=0;i<3;i++){const q=imgOf(tab,c,c.pts[i]);
+    if(!Number.isInteger(R1(q.x))||!Number.isInteger(R1(q.y)))return `${NM[i]}′ would land between grid points — move a point or change the setting.`;
+    if(Math.abs(q.x)>N||Math.abs(q.y)>N)return `${NM[i]}′ would go off the grid — move a point or change the setting.`;}
+  return '';
+}
+const cName=c=>c.cn||((c.P.x===0&&c.P.y===0)?'O':'P');
+function lineName(c){if(c.kind==='yx')return '<span class="nw">y = x</span>';if(c.kind==='ynx')return '<span class="nw">y = −x</span>';if(c.val===0)return c.kind==='x'?'the y-axis':'the x-axis';return `<span class="nw">${c.kind} = ${fmt(c.val)}</span>`;}
+function notation(tab,c){
+  if(tab==='trans')return `T<sub>${fmt(c.a)}, ${fmt(c.b)}</sub>`;
+  if(tab==='rot')return `R<sub>${cName(c)}, ${fmt(c.ang)}°</sub>`;
+  if(tab==='refl'&&c.kind==='pt')return `r<sub>${cName(c)}</sub>`;
+  if(tab==='refl'&&c.kind==='yx')return `r<sub>y = x</sub>`;
+  if(tab==='refl'&&c.kind==='ynx')return `r<sub>y = −x</sub>`;
+  if(tab==='refl')return `r<sub>${c.val===0?(c.kind==='x'?'y-axis':'x-axis'):c.kind+' = '+fmt(c.val)}</sub>`;
+  return `D<sub>${cName(c)}, ${kTxt(c.k)}</sub>`;
+}
+
+/* ---------- svg helpers ---------- */
+function arr(a,b,cls){if(Math.hypot(b.x-a.x,b.y-a.y)<0.05)return '';
+  return `<line x1="${sx(a.x)}" y1="${sy(a.y)}" x2="${sx(b.x)}" y2="${sy(b.y)}" stroke="var(--${cls})" stroke-width="5" stroke-linecap="round" marker-end="url(#m-${cls})"/>`;}
+const lab=(x,y,t,cls)=>`<text class="lab ${cls}" x="${sx(x)}" y="${sy(y)}" text-anchor="middle" dominant-baseline="central">${t}</text>`;
+function dot(p,cls,r){return `<circle cx="${sx(p.x)}" cy="${sy(p.y)}" r="${r}" fill="var(--${cls})" stroke="#fff" stroke-width="2"/>`;}
+
+// L-shaped count from R: dx horizontally then dy vertically. grow 0..1, rot degrees, scale factor
+function drawL(R,dx,dy,o={}){
+  const g=o.grow??1,rot=o.rot||0,sc=o.scale??1;
+  const f=q=>{const v=rotC({x:(q.x-R.x)*sc,y:(q.y-R.y)*sc},rot);return{x:R.x+v.x,y:R.y+v.y};};
+  const h=dx!==0,v=dy!==0;let gh,gv;
+  if(h&&v){gh=Math.min(1,g*2);gv=Math.max(0,g*2-1);}else if(h){gh=g;gv=0;}else{gh=0;gv=g;}
+  let s='';
+  if(o.ray&&g>=1){const e=f({x:R.x+dx,y:R.y+dy});s+=`<line class="ray" x1="${sx(R.x)}" y1="${sy(R.y)}" x2="${sx(e.x)}" y2="${sy(e.y)}"/>`;}
+  let labs='';
+  if(h&&gh>0){const a=f(R),b=f({x:R.x+dx*gh,y:R.y});s+=arr(a,b,'xc');
+    if(gh>=1){const m=f({x:R.x+dx/2,y:R.y}),off=rotC({x:0,y:(dy>0?-1:1)*0.6},rot);labs+=lab(m.x+off.x,m.y+off.y,fmtL(Math.abs(dx)*sc),'xc');}}
+  if(v&&gv>0){const c={x:R.x+dx,y:R.y},a=f(c),b=f({x:c.x,y:c.y+dy*gv});s+=arr(a,b,'yc');
+    if(gv>=1){const m=f({x:c.x,y:c.y+dy/2}),off=rotC({x:(dx>=0?1:-1)*0.6,y:0},rot);labs+=lab(m.x+off.x,m.y+off.y,fmtL(Math.abs(dy)*sc),'yc');}}
+  return s+labs;
+}
+// reflection: g in 0..2 (0..1 to the line, 1..2 past it)
+function drawRefl(p,c,g){
+  const vert=c.kind==='x',d=vert?c.val-p.x:c.val-p.y;
+  const at=u=>vert?{x:p.x+d*u,y:p.y}:{x:p.x,y:p.y+d*u};
+  const off=vert?{x:0,y:0.6}:{x:0.6,y:0};
+  let s='',labs='';
+  const g1=Math.min(1,g),g2=Math.max(0,g-1);
+  if(g1>0){s+=arr(at(0),at(g1),'xc');if(g1>=1){const m=at(.5);labs+=lab(m.x+off.x,m.y+off.y,fmt(Math.abs(d)),'xc');}}
+  if(g2>0){s+=arr(at(1),at(1+g2),'xc');if(g2>=1){const m=at(1.5);labs+=lab(m.x+off.x,m.y+off.y,fmt(Math.abs(d)),'xc');}}
+  return s+labs;
+}
+
+// turn-the-corner reflection (y = x or y = -x): count across to the line (dx), then turn and count the same up/down (dy)
+function cornerInfo(p,c){const dx=c.kind==='yx'?p.y-p.x:-p.y-p.x;return{dx,dy:c.kind==='yx'?-dx:dx,n:Math.abs(dx)};}
+function drawCorner(p,c,g){
+  const {dx,dy}=cornerInfo(p,c),f={x:p.x+dx,y:p.y};
+  let s='',labs='';const g1=Math.min(1,g),g2=Math.max(0,g-1);
+  if(g1>0){s+=arr(p,{x:p.x+dx*g1,y:p.y},'xc');if(g1>=1)labs+=lab(p.x+dx/2,p.y+(dy>0?-.6:.6),fmt(Math.abs(dx)),'xc');}
+  if(g2>0){s+=arr(f,{x:f.x,y:f.y+dy*g2},'yc');if(g2>=1)labs+=lab(f.x+(dx>0?.6:-.6),f.y+dy/2,fmt(Math.abs(dy)),'yc');}
+  return s+labs;
+}
+
+/* ---------- plan: the steps for each point ---------- */
+function buildPlan(){
+  const tab=ST.tab,c=ST.cfg[tab];WARN=check(tab,c);
+  const pts=[];
+  c.pts.forEach((p,i)=>{
+    const n=NM[i],q=imgOf(tab,c,p),ph=[];
+    const A=`<b class="pre">${n}</b>`,Ap=`<b class="img">${n}′</b>`;
+    let cells,rev;
+    if(tab==='trans'){
+      const {a,b}=c,fin=g=>drawL(p,a,b,{grow:g});
+      const pre=i?'Every point gets the same count. ':'';
+      if(a&&b){ph.push({d:t=>fin(t*.5),txt:`${pre}Start at ${A}${pstr(p)}. Count <span class="xw">${hw(a)}</span>.`});
+               ph.push({d:t=>fin(.5+t*.5),txt:`Then count <span class="yw">${vw(b)}</span>.`});}
+      else ph.push({d:t=>fin(t),txt:`${pre}Start at ${A}${pstr(p)}. Count ${countWords(a,b)}.`});
+      ph.push({d:()=>fin(1),txt:`Plot ${Ap}${pstr(q)}.`});
+      cells=[countWords(a,b)];rev=[0];
+    }else if(tab==='rot'||tab==='dil'){
+      const P=c.P,cn=cName(c),dx=p.x-P.x,dy=p.y-P.y,word=tab==='rot'?'rotation':'dilation';
+      if(!dx&&!dy){ph.push({d:()=>'',txt:`${A} is the center of ${word}, so it does not move: ${Ap} = ${A}${pstr(p)}.`});
+        cells=[P2(0,0),P2(0,0)];rev=[0,0];}
+      else{
+        ph.push({d:t=>drawL(P,dx,dy,{grow:t,ray:1}),txt:`Count from ${cn}${pstr(P)} to ${A}${pstr(p)}: ${countWords(dx,dy)}. The count is ${P2(dx,dy)}.`});
+        let nv,txt2,d2,d3;
+        if(tab==='rot'){
+          nv=rotV({x:dx,y:dy},c.ang);const legs=[];
+          if(dx)legs.push(`<span class="xw">${hw(dx)}</span> turns into <span class="xw">${vecWord(rotV({x:dx,y:0},c.ang))}</span>`);
+          if(dy)legs.push(`<span class="yw">${vw(dy)}</span> turns into <span class="yw">${vecWord(rotV({x:0,y:dy},c.ang))}</span>`);
+          txt2=`Turn the whole count ${ANG[String(c.ang)]} around ${cn}. The ${legs.join(', and the ')}. New count: ${P2(nv.x,nv.y)}.`;
+          d2=t=>drawL(P,dx,dy,{rot:c.ang*t,ray:1});d3=()=>drawL(P,dx,dy,{rot:c.ang,ray:1});
+        }else{
+          nv={x:c.k*dx,y:c.k*dy};
+          txt2=`Multiply each count by ${kTxt(c.k)}: ${countWords(dx,dy)} becomes ${countWords(nv.x,nv.y)}. New count: ${P2(nv.x,nv.y)}.`;
+          d2=t=>drawL(P,dx,dy,{scale:1+(c.k-1)*t,ray:1});d3=()=>drawL(P,dx,dy,{scale:c.k,ray:1});
+        }
+        ph.push({d:d2,txt:txt2});
+        ph.push({d:d3,txt:`Count ${P2(nv.x,nv.y)} from ${cn}${pstr(P)}. Plot ${Ap}${pstr(q)}.`});
+        cells=[P2(dx,dy),P2(nv.x,nv.y)];rev=[0,1];
+      }
+    }else if(c.kind==='pt'){
+      const P=c.P,cn=cName(c),dx=P.x-p.x,dy=P.y-p.y;
+      if(!dx&&!dy){ph.push({d:()=>'',txt:`${A} is the point ${cn}, so it does not move: ${Ap} = ${A}${pstr(p)}.`});cells=[P2(0,0)];rev=[0];}
+      else{
+        ph.push({d:t=>drawL(p,dx,dy,{grow:t}),txt:`Count from ${A}${pstr(p)} to ${cn}${pstr(P)}: ${countWords(dx,dy)}. The count is ${P2(dx,dy)}.`});
+        ph.push({d:t=>drawL(p,dx,dy)+drawL(P,dx,dy,{grow:t}),txt:`Count the same again, starting at ${cn}: ${countWords(dx,dy)}.`});
+        ph.push({d:()=>drawL(p,dx,dy)+drawL(P,dx,dy),txt:`Plot ${Ap}${pstr(q)}. ${cn} is the midpoint of ${A} and ${Ap}.`});
+        cells=[P2(dx,dy)];rev=[0];
+      }
+    }else if(c.kind==='yx'||c.kind==='ynx'){
+      const {dx,dy,n}=cornerInfo(p,c);
+      if(!n){ph.push({d:()=>'',txt:`${A} is on the line ${lineName(c)}, so it does not move: ${Ap} = ${A}${pstr(p)}.`});cells=['0 (on the line)'];rev=[0];}
+      else{
+        ph.push({d:t=>drawCorner(p,c,t),txt:`From ${A}${pstr(p)}, count straight across to the line ${lineName(c)}: <span class="xw">${hw(dx)}</span>.`});
+        ph.push({d:t=>drawCorner(p,c,1+t),txt:`Turn the corner and count the same ${fmt(n)}: <span class="yw">${vw(dy)}</span>.`});
+        ph.push({d:()=>drawCorner(p,c,2),txt:`Plot ${Ap}${pstr(q)}.`});
+        cells=[countWords(dx,dy).replace(', ',', then ')];rev=[0];
+      }
+    }else{
+      const vert=c.kind==='x',d=vert?c.val-p.x:c.val-p.y,w=vert?hw(d):vw(d);
+      if(!d){ph.push({d:()=>'',txt:`${A} is on the line ${lineName(c)}, so it does not move: ${Ap} = ${A}${pstr(p)}.`});cells=['0 (on the line)'];rev=[0];}
+      else{
+        ph.push({d:t=>drawRefl(p,c,t),txt:`${A}${pstr(p)} is ${fmt(Math.abs(d))} units from the line ${lineName(c)}. Count <span class="xw">${w}</span> straight to the line.`});
+        ph.push({d:t=>drawRefl(p,c,1+t),txt:`Count the same ${fmt(Math.abs(d))} units again, past the line: <span class="xw">${w}</span>.`});
+        ph.push({d:()=>drawRefl(p,c,2),txt:`Plot ${Ap}${pstr(q)}.`});
+        cells=[`<span class="xw">${w}</span>`];rev=[0];
+      }
+    }
+    pts.push({p,q,ph,cells,rev});
+  });
+  const flat=[];pts.forEach((o,i)=>o.ph.forEach((_,j)=>flat.push({i,j})));
+  const ends=[];let k=0;pts.forEach(o=>{k+=o.ph.length;ends.push(k);});
+  PLAN={pts,flat,ends,max:flat.length+1};
+}
+
+/* ---------- static grid ---------- */
+function drawBg(){
+  let s='';
+  for(let i=-N;i<=N;i++){s+=`<line class="gl" x1="${sx(i)}" y1="${sy(-N)}" x2="${sx(i)}" y2="${sy(N)}"/><line class="gl" x1="${sx(-N)}" y1="${sy(i)}" x2="${sx(N)}" y2="${sy(i)}"/>`;}
+  s+=`<line class="ax" x1="${sx(-N)}" y1="${sy(0)}" x2="${sx(N)}" y2="${sy(0)}"/><line class="ax" x1="${sx(0)}" y1="${sy(-N)}" x2="${sx(0)}" y2="${sy(N)}"/>`;
+  for(let i=-N+2;i<N;i+=2){if(!i)continue;
+    s+=`<text class="tk" x="${sx(i)}" y="${sy(0)+17}" text-anchor="middle">${fmt(i)}</text>`;
+    s+=`<text class="tk" x="${sx(0)-6}" y="${sy(i)+5}" text-anchor="end">${fmt(i)}</text>`;}
+  s+=`<text class="tk" x="${sx(N)-4}" y="${sy(0)-8}" text-anchor="end" font-style="italic" font-weight="700">x</text><text class="tk" x="${sx(0)+8}" y="${sy(N)+14}" font-style="italic" font-weight="700">y</text>`;
+  document.getElementById('bg').innerHTML=s;
+}
+
+function vertexLabels(pts,cls,prime){
+  const cx=(pts[0].x+pts[1].x+pts[2].x)/3,cy=(pts[0].y+pts[1].y+pts[2].y)/3;let s='';
+  pts.forEach((p,i)=>{let ux=p.x-cx,uy=p.y-cy,L=Math.hypot(ux,uy)||1;ux/=L;uy/=L;
+    s+=`<text class="vl ${cls}" x="${sx(p.x+ux*.65)}" y="${sy(p.y+uy*.65)}" text-anchor="middle" dominant-baseline="central">${NM[i]}${prime?'′':''}</text>`;});
+  return s;
+}
+const polyStr=(pts,cls,op=1)=>`<polygon class="${cls}" opacity="${op}" points="${pts.map(p=>sx(p.x)+','+sy(p.y)).join(' ')}"/>`;
+
+/* ---------- render ---------- */
+function render(){
+  const tab=ST.tab,c=ST.cfg[tab],pl=PLAN;let s='';
+  if(tab==='refl'){const v=c.val;
+    if(c.kind==='x')s+=`<line x1="${sx(v)}" y1="${sy(N)}" x2="${sx(v)}" y2="${sy(-N)}" stroke="var(--ln)" stroke-width="4"/><text class="vl cen" x="${sx(v)+6}" y="${sy(N)+20}">${v===0?'y-axis':'x = '+fmt(v)}</text>`;
+    else if(c.kind==='yx')s+=`<line x1="${sx(-N)}" y1="${sy(-N)}" x2="${sx(N)}" y2="${sy(N)}" stroke="var(--ln)" stroke-width="4"/><text class="vl cen" x="${sx(6.6)}" y="${sy(9.2)}">y = x</text>`;
+    else if(c.kind==='ynx')s+=`<line x1="${sx(-N)}" y1="${sy(N)}" x2="${sx(N)}" y2="${sy(-N)}" stroke="var(--ln)" stroke-width="4"/><text class="vl cen" x="${sx(-7.3)}" y="${sy(9.2)}">y = −x</text>`;
+    else if(c.kind==='y')s+=`<line x1="${sx(-N)}" y1="${sy(v)}" x2="${sx(N)}" y2="${sy(v)}" stroke="var(--ln)" stroke-width="4"/><text class="vl cen" x="${sx(-N)+6}" y="${sy(v)-8}">${v===0?'x-axis':'y = '+fmt(v)}</text>`;}
+  s+=polyStr(c.pts,'prepoly');
+  let over='',imgs=[],showPoly=false,polyOp=1;
+  if(ST.mode==='show'&&!WARN){
+    const cur=ST.s-1;
+    pl.pts.forEach((o,i)=>{
+      const first=i?pl.ends[i-1]:0,last=pl.ends[i]-1;
+      const shown=Math.max(0,Math.min(ST.s,last+1)-first);if(!shown)return;
+      const j=shown-1,f=first+j,t=(f===cur)?ST.t:1;
+      if(shown===o.ph.length&&cur>last)s+=`<g opacity=".3">${o.ph[j].d(1)}</g>`;
+      else over+=o.ph[j].d(t);
+      if(shown===o.ph.length)imgs.push({q:o.q,r:(f===cur?Math.max(.2,ST.t):1)});
+    });
+    if(ST.s===pl.max){showPoly=true;polyOp=ST.t;}
+  }else if(ST.mode==='try'&&!WARN){
+    const T=ST.tr,ci=T.placed.indexOf(0);
+    pl.pts.forEach((o,i)=>{
+      if(T.placed[i]){s+=`<g opacity=".3">${o.ph[o.ph.length-1].d(1)}</g>`;imgs.push({q:o.q,r:1});}
+      else if(i===ci&&T.hint>0){const k=o.ph.length;const j=T.hint===1?0:Math.max(0,k-2);over+=o.ph[j].d(1);}
+    });
+    if(ci<0)showPoly=true;
+    if(T.wrong){const w=T.wrong,X=sx(w.x),Y=sy(w.y);over+=`<path d="M${X-8},${Y-8}L${X+8},${Y+8}M${X+8},${Y-8}L${X-8},${Y+8}" stroke="var(--bad)" stroke-width="4" stroke-linecap="round"/>`;}
+  }
+  if(showPoly){const q=pl.pts.map(o=>o.q);s+=polyStr(q,'imgpoly',polyOp)+`<g opacity="${polyOp}">${vertexLabels(q,'img',1)}</g>`;}
+  s+=over;
+  // center
+  if(hasP(tab,c)){const P=c.P,cn=cName(c);
+    s+=`<circle cx="${sx(P.x)}" cy="${sy(P.y)}" r="7" fill="var(--ln)" stroke="#fff" stroke-width="2"/>`;
+    if(!c.pts.some(p=>p.x===P.x&&p.y===P.y))s+=`<text class="vl cen" x="${sx(P.x)-10}" y="${sy(P.y)+20}" text-anchor="end">${cn}</text>`;}
+  // pre-image vertices
+  c.pts.forEach(p=>s+=dot(p,'purple',6));
+  s+=vertexLabels(c.pts,'pre',0);
+  // image points
+  imgs.forEach(o=>{s+=`<circle cx="${sx(o.q.x)}" cy="${sy(o.q.y)}" r="${7*o.r}" fill="var(--gold)" stroke="#5c4300" stroke-width="2"/>`;});
+  if(!showPoly&&imgs.length){/* label image points individually */
+    const cxy=PLAN.pts.map(o=>o.q),cx=(cxy[0].x+cxy[1].x+cxy[2].x)/3,cy=(cxy[0].y+cxy[1].y+cxy[2].y)/3;
+    PLAN.pts.forEach((o,i)=>{if(!imgs.some(m=>m.q===o.q))return;let ux=o.q.x-cx,uy=o.q.y-cy,L=Math.hypot(ux,uy)||1;
+      s+=`<text class="vl img" x="${sx(o.q.x+ux/L*.65)}" y="${sy(o.q.y+uy/L*.65)}" text-anchor="middle" dominant-baseline="central">${NM[i]}′</text>`;});}
+  // drag handles
+  if(ST.mode==='show'){c.pts.forEach((p,i)=>s+=`<circle class="handle" data-h="${i}" cx="${sx(p.x)}" cy="${sy(p.y)}" r="16" fill="transparent"/>`);
+    if(hasP(tab,c))s+=`<circle class="handle" data-h="P" cx="${sx(c.P.x)}" cy="${sy(c.P.y)}" r="16" fill="transparent"/>`;}
+  document.getElementById('dyn').innerHTML=s;
+  renderSay();
+}
+
+function renderSay(){
+  const el=document.getElementById('say'),tab=ST.tab,c=ST.cfg[tab],pl=PLAN;
+  const note=document.getElementById('gridnote');
+  note.className=WARN?'warn':'';
+  note.textContent=WARN||(ST.mode==='show'?(hasP(tab,c)?'Drag A, B, C, or point '+cName(c)+' to make your own example.':'Drag A, B, or C to make your own example.'):'Click a grid point to place the image point.');
+  el.className='';
+  if(WARN){el.innerHTML='Fix the example first (see the note under the grid).';setBtns();return;}
+  if(ST.mode==='show'){
+    if(ST.s===0)el.innerHTML=`We will find the image of △<span class="pre">ABC</span> after ${notation(tab,c)}${centerTxt(c)} by counting, one point at a time.<br>Press <b>Next step</b> (or the → key).`;
+    else if(ST.s===pl.max){el.className='ok';el.innerHTML=`Connect <span class="img">A′</span>, <span class="img">B′</span>, and <span class="img">C′</span>. △<span class="img">A′B′C′</span> is the image of △<span class="pre">ABC</span> after ${notation(tab,c)}${centerTxt(c)}.`;}
+    else{const f=pl.flat[ST.s-1];el.innerHTML=pl.pts[f.i].ph[f.j].txt;}
+    document.getElementById('prog').textContent=`Step ${ST.s} of ${pl.max}`;
+  }else{
+    const T=ST.tr,ci=T.placed.indexOf(0);
+    if(T.msg){el.className=T.msgCls||'';el.innerHTML=T.msg;}
+    else el.innerHTML=(ST.prac?`<b>Practice Problem ${ST.prac}:</b> `:'')+`Find the image of △<span class="pre">ABC</span> after ${notation(tab,c)}${centerTxt(c)}.<br>Count, then click the grid where <b class="img">${NM[ci]}′</b> goes.`;
+    document.getElementById('prog').textContent=`${T.placed.filter(Boolean).length} of 3 points placed`;
+  }
+  setBtns();
+}
+function centerTxt(c){return hasP(ST.tab,c)?` with ${cName(c)}${pstr(c.P)}`:'';}
+
+function renderTable(){
+  const tab=ST.tab,c=ST.cfg[tab],pl=PLAN;
+  const cn=c.P?cName(c):'';
+  const heads={trans:['Pre-image','Count','Image'],rot:['Pre-image',`Count from ${cn}`,'Turned count','Image'],
+    refl:['Pre-image',c.kind==='pt'?`Count to ${cn}`:(c.kind==='yx'||c.kind==='ynx')?'Across to the line, then turn':'Count to the line','Image'],dil:['Pre-image',`Count from ${cn}`,`Count × ${kTxt(c.k)}`,'Image']}[tab];
+  let h='<table><tr>'+heads.map(x=>`<th>${x}</th>`).join('')+'</tr>';
+  pl.pts.forEach((o,i)=>{
+    const first=i?pl.ends[i-1]:0,last=o.ph.length-1;
+    let shown;
+    if(WARN)shown=-1;
+    else if(ST.mode==='show')shown=Math.min(ST.s-first,o.ph.length)-1;
+    else shown=ST.tr.placed[i]?last:(ST.tr.placed.indexOf(0)===i&&ST.tr.hint>0?(ST.tr.hint===1?0:Math.max(0,last-1)):-1);
+    h+=`<tr><td><b class="pre">${NM[i]}</b>${pstr(o.p)}</td>`;
+    o.cells.forEach((cl,k)=>{const r=Math.min(o.rev[k],last);h+=shown>=r?`<td>${cl}</td>`:'<td class="hid">?</td>';});
+    h+=shown>=last?`<td><b class="img">${NM[i]}′</b>${pstr(o.q)}</td>`:'<td class="hid">?</td>';
+    h+='</tr>';
+  });
+  document.getElementById('table').innerHTML=h+'</table>';
+}
+
+function setBtns(){
+  const b=document.getElementById('btns');
+  if(ST.mode==='show'){
+    b.innerHTML=`<button class="btn alt" id="bBack">← Back</button><button class="btn" id="bNext">Next step →</button><button class="btn alt" id="bPt">Next point</button><button class="btn alt" id="bAll">Show all</button><button class="btn alt" id="bReset">Reset</button>`;
+    const dis=!!WARN;
+    document.getElementById('bBack').disabled=dis||ST.s===0;
+    document.getElementById('bNext').disabled=dis||ST.s>=PLAN.max;
+    document.getElementById('bPt').disabled=dis||ST.s>=PLAN.max;
+    document.getElementById('bAll').disabled=dis||ST.s>=PLAN.max;
+    document.getElementById('bBack').onclick=back;document.getElementById('bNext').onclick=next;
+    document.getElementById('bPt').onclick=nextPoint;document.getElementById('bAll').onclick=()=>{stop();ST.s=PLAN.max;ST.t=1;render();};
+    document.getElementById('bReset').onclick=()=>{stop();ST.s=0;render();};
+  }else{
+    const done=ST.tr.placed.indexOf(0)<0;
+    b.innerHTML=`<button class="btn alt" id="bHint">Hint</button><button class="btn alt" id="bReset">Start over</button>`+(ST.prac?`<button class="btn gold" id="bNew" ${ST.prac>=PRAC.length?'disabled':''}>Next problem →</button>`:`<button class="btn gold" id="bNew">New example</button>`);
+    document.getElementById('bHint').disabled=!!WARN||done||ST.tr.hint>=2;
+    document.getElementById('bHint').onclick=()=>{ST.tr.hint=Math.min(2,ST.tr.hint+1);ST.tr.wrong=null;hintMsg('');render();};
+    document.getElementById('bReset').onclick=()=>{resetTry();render();};
+    document.getElementById('bNew').onclick=()=>{if(ST.prac){startPrac(ST.prac+1);}else newExample();};
+  }
+}
+
+/* ---------- stepping ---------- */
+function stop(){if(ST.anim){cancelAnimationFrame(ST.anim);ST.anim=null;}ST.t=1;}
+function play(){stop();ST.t=0;const t0=performance.now(),D=950;
+  const f=now=>{const u=Math.min(1,(now-t0)/D);ST.t=u<.5?2*u*u:1-Math.pow(-2*u+2,2)/2;render();ST.anim=u<1?requestAnimationFrame(f):null;};
+  ST.anim=requestAnimationFrame(f);}
+function next(){if(WARN||ST.s>=PLAN.max)return;ST.s++;play();}
+function back(){if(ST.s<=0)return;stop();ST.s--;render();}
+function nextPoint(){if(WARN||ST.s>=PLAN.max)return;const all=[...PLAN.ends,PLAN.max];ST.s=all.find(e=>e>ST.s);play();}
+
+/* ---------- try mode ---------- */
+function resetTry(){ST.tr={placed:[0,0,0],hint:0,wrong:null,msg:''};}
+function hintMsg(pre){
+  const ci=ST.tr.placed.indexOf(0),o=PLAN.pts[ci],k=o.ph.length,h=ST.tr.hint;
+  let txt=h===1?o.ph[0].txt:o.ph.slice(1,Math.max(1,k-1)).map(p=>p.txt).join(' ')||o.ph[0].txt;
+  if(k===1)txt=o.ph[0].txt;
+  ST.tr.msg=`${pre}${txt} <br>Click where <b class="img">${NM[ci]}′</b> goes.`;ST.tr.msgCls=pre?'no':'';
+}
+function tryClick(g){
+  if(WARN)return;const T=ST.tr,ci=T.placed.indexOf(0);if(ci<0)return;
+  const q=PLAN.pts[ci].q;
+  if(g.x===q.x&&g.y===q.y){
+    T.placed[ci]=1;T.hint=0;T.wrong=null;const nx=T.placed.indexOf(0);
+    if(nx<0&&ST.prac){ST.pdone[ST.prac]=1;renderPrac();}
+    T.msgCls='ok';
+    T.msg=`Yes! <b class="img">${NM[ci]}′</b>${pstr(q)}. `+(nx<0?`All three points are placed. △<span class="img">A′B′C′</span> is the image after ${notation(ST.tab,ST.cfg[ST.tab])}. `+(ST.prac?`Write A′, B′, and C′ on your handout. Then click <b>Next problem</b>.`:`Click <b>New example</b> for another.`):`Now click where <b class="img">${NM[nx]}′</b> goes.`);
+  }else{T.wrong=g;T.hint=Math.min(2,T.hint+1);hintMsg(`Not ${P2(g.x,g.y)}. `);}
+  render();
+}
+
+/* ---------- random examples ---------- */
+const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+function newExample(){
+  const tab=ST.tab,c=ST.cfg[tab],keep=JSON.parse(JSON.stringify(c));
+  let ok=false;
+  for(let k=0;k<40000&&!ok;k++){
+    if(tab==='trans'){c.a=rnd(-7,7);c.b=rnd(-7,7);if(Math.abs(c.a)+Math.abs(c.b)<3)continue;}
+    if(hasP(tab,c))c.P=Math.random()<.3?{x:0,y:0}:{x:rnd(-6,6),y:rnd(-6,6)};
+    if(tab==='refl')c.val=rnd(-4,4);
+    const base=c.P&&tab==='dil'?c.P:{x:0,y:0};
+    const r=tab==='dil'?(c.k===3?3:c.k===2?5:8):9;
+    c.pts=[0,1,2].map(()=>({x:base.x+rnd(-r,r),y:base.y+rnd(-r,r)}));
+    const xs=c.pts.map(p=>p.x),ys=c.pts.map(p=>p.y);
+    if(Math.max(...xs)-Math.min(...xs)>7||Math.max(...ys)-Math.min(...ys)>7)continue;
+    if(Math.abs(area2(c.pts))<6)continue;
+    let tooClose=false;for(let i=0;i<3;i++)for(let j=i+1;j<3;j++)if(Math.hypot(c.pts[i].x-c.pts[j].x,c.pts[i].y-c.pts[j].y)<2)tooClose=true;
+    if(tooClose)continue;
+    if(hasP(tab,c)&&c.pts.some(p=>Math.hypot(p.x-c.P.x,p.y-c.P.y)<2.5))continue;
+    if(tab==='refl'&&c.kind!=='pt'){const k2=c.kind,ds=c.pts.map(p=>k2==='x'?c.val-p.x:k2==='y'?c.val-p.y:k2==='yx'?p.y-p.x:-p.x-p.y);
+      if((k2==='yx'||k2==='ynx')&&ds.some(d=>Math.abs(d)>6))continue;      if(ds.filter(d=>d===0).length>1)continue;if(ds.some(d=>d>0)&&ds.some(d=>d<0))continue;}
+    if(tab==='rot'){const im=c.pts.map(p=>imgOf(tab,c,p));if(im.some(q=>c.pts.some(p=>p.x===q.x&&p.y===q.y)))continue;}
+    if(check(tab,c))continue;
+    ok=true;
+  }
+  if(!ok)Object.assign(c,keep);
+  changed();
+}
+
+function randomCenter(c){
+  const old=c.P;
+  for(let k=0;k<5000;k++){
+    c.P={x:rnd(-6,6),y:rnd(-6,6)};
+    if(!c.P.x&&!c.P.y)continue;
+    if(old&&c.P.x===old.x&&c.P.y===old.y)continue;
+    if(c.pts.some(p=>Math.hypot(p.x-c.P.x,p.y-c.P.y)<2.5))continue;
+    if(!check(ST.tab,c))return;
+  }
+  c.P=old;
+}
+
+/* ---------- setup panel ---------- */
+const METHOD={
+  trans:`<h2>Translations: count the same for every point</h2><ol>
+    <li>Start at a point of the pre-image.</li>
+    <li>Count <span class="xw">left or right</span>, then <span class="yw">up or down</span>.</li>
+    <li>Plot the image point. Every point uses the same count.</li></ol>
+    <p class="note">T<sub>a, b</sub> means count a right (left if negative) and b up (down if negative): T<sub>a, b</sub><span class="nw">(x, y)</span> = <span class="nw">(x + a, y + b)</span>.</p>`,
+  rot:`<h2>Rotations: count from the center, then turn the count</h2><ol>
+    <li>Count from the center to the point: <span class="xw">across</span>, then <span class="yw">up or down</span>.</li>
+    <li>Turn the whole count around the center. 90° turns <span class="nw">(x, y)</span> into <span class="nw">(−y, x)</span>. 180° turns it into <span class="nw">(−x, −y)</span>. 270° turns it into <span class="nw">(y, −x)</span>.</li>
+    <li>Count the new count from the center. Plot the image point.</li></ol>
+    <p class="note">Positive angles turn counterclockwise. When the center is the origin, the count is just the coordinates — that's why R<sub>90°</sub><span class="nw">(x, y)</span> = <span class="nw">(−y, x)</span>.</p>`,
+  refl:c=>c.kind==='pt'?`<h2>Reflection through a point: count to the point, then the same past it</h2><ol>
+    <li>Count from the pre-image point to ${cName(c)}: <span class="xw">across</span>, then <span class="yw">up or down</span>.</li>
+    <li>Count the same again, starting at ${cName(c)}.</li>
+    <li>Plot the image point. ${cName(c)} is the midpoint of each point and its image.</li></ol>
+    <p class="note">A reflection through a point is the same as a 180° rotation about that point. Through the origin: r<sub>O</sub><span class="nw">(x, y)</span> = <span class="nw">(−x, −y)</span>.</p>`
+   :(c.kind==='yx'||c.kind==='ynx')?`<h2>Reflections over y = x or y = −x: turn the corner</h2><ol>
+    <li>Count <span class="xw">straight across</span> (left or right) from the point to the line.</li>
+    <li>Turn the corner and count the <span class="yw">same number up or down</span>.</li>
+    <li>Plot the image point. A point on the line does not move.</li></ol>
+    <p class="note">Shortcuts: r<sub>y = x</sub><span class="nw">(x, y)</span> = <span class="nw">(y, x)</span> and r<sub>y = −x</sub><span class="nw">(x, y)</span> = <span class="nw">(−y, −x)</span>. A reflection through a point is a 180° rotation about that point.</p>`
+   :`<h2>Reflections: count to the line, then the same past it</h2><ol>
+    <li>Count straight across (perpendicular) from the point to the line.</li>
+    <li>Count the same number of units past the line.</li>
+    <li>Plot the image point. A point on the line does not move.</li></ol>
+    <p class="note">Each point and its image are the same distance from the line, on opposite sides. A reflection through a point is a 180° rotation about that point.</p>`,
+  dil:`<h2>Dilations: count from the center, then multiply the count</h2><ol>
+    <li>Count from the center to the point: <span class="xw">across</span>, then <span class="yw">up or down</span>.</li>
+    <li>Multiply both counts by the scale factor k.</li>
+    <li>Count the new count from the center. Plot the image point.</li></ol>
+    <p class="note">The center does not move. k &gt; 1 makes the figure bigger; 0 &lt; k &lt; 1 makes it smaller. When the center is the origin: D<sub>k</sub><span class="nw">(x, y)</span> = <span class="nw">(kx, ky)</span>.</p>`
+};
+function stepper(key,label,val){return `<div class="ctl"><span class="clabel">${label}</span><button class="stp" data-dec="${key}">−</button><span class="sval">${fmt(val)}</span><button class="stp" data-inc="${key}">+</button></div>`;}
+function renderSetup(){
+  const tab=ST.tab,c=ST.cfg[tab];let h='';
+  h+=`<div class="ctl"><span class="clabel">Transformation:</span> <span id="notation">${notation(tab,c)}</span>${hasP(tab,c)?`<span>&nbsp;with ${cName(c)}${pstr(c.P)}</span>`:''}</div>`;
+  if(tab==='trans'){h+=stepper('a','a (right +, left −):',c.a)+stepper('b','b (up +, down −):',c.b);}
+  if(tab==='rot'){h+=`<div class="ctl"><span class="clabel">Angle:</span>`+['90','180','270','-90'].map(a=>`<button class="seg ${String(c.ang)===a?'on':''}" data-ang="${a}">${a==='-90'?'−90° (clockwise)':a+'°'}</button>`).join('')+`</div>`;
+    h+=`<div class="ctl"><span class="clabel">Center:</span><button class="seg" data-center="O">Center at origin</button><button class="seg" data-center="R">Center at a random point</button><button class="seg" data-center="A">Center at vertex A</button></div>`;}
+  if(tab==='refl'){h+=`<div class="ctl"><span class="clabel">Reflect over:</span>`+[['x','x = ?'],['y','y = ?'],['yx','y = x'],['ynx','y = −x'],['pt','a point']].map(([k,t])=>`<button class="seg ${c.kind===k?'on':''}" data-kind="${k}">${t}</button>`).join('')+`</div>`;
+    if(c.kind==='x'||c.kind==='y')h+=stepper('val',c.kind+' =',c.val);
+    if(c.kind==='pt')h+=`<div class="ctl"><span class="clabel">Point:</span><button class="seg" data-center="O">Through the origin</button><button class="seg" data-center="R">Through a random point</button></div>`;}
+  if(tab==='dil'){h+=`<div class="ctl"><span class="clabel">Scale factor k:</span>`+[0.5,2,3].map(k=>`<button class="seg ${c.k===k?'on':''}" data-k="${k}">${kTxt(k)}</button>`).join('')+`</div>`;
+    h+=`<div class="ctl"><span class="clabel">Center:</span><button class="seg" data-center="O">Center at origin</button><button class="seg" data-center="R">Center at a random point</button><button class="seg" data-center="A">Center at vertex A</button></div>`;}
+  h+=`<div class="ctl"><button class="btn gold" id="bNewEx">New example</button></div>`;
+  document.getElementById('setup').innerHTML=h;
+  document.getElementById('method').innerHTML=typeof METHOD[tab]==='function'?METHOD[tab](c):METHOD[tab];
+  document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',ST.prac?b.dataset.tab==='prac':b.dataset.tab===tab));
+  document.getElementById('praccard').style.display=ST.prac?'':'none';
+  document.getElementById('setupcard').style.display=ST.prac?'none':'';
+  document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('on',b.dataset.mode===ST.mode));
+  document.getElementById('bNewEx').onclick=newExample;
+  if(ST.prac)document.querySelectorAll('#setup button').forEach(b=>b.disabled=true);
+  document.querySelectorAll('[data-mode]').forEach(b=>b.disabled=!!ST.prac&&b.dataset.mode==='show');
+  const bar=document.getElementById('pracbar');
+  bar.style.display='none';
+  bar.textContent=ST.prac?`Practice Problem ${ST.prac} (from your handout). Show me is off until you exit the practice problem.`:'';
+}
+function changed(){stop();ST.s=0;resetTry();buildPlan();renderSetup();render();}
+
+document.getElementById('setup').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const c=ST.cfg[ST.tab];
+  const lim={a:10,b:10,val:8};
+  if(b.dataset.inc){const k=b.dataset.inc;c[k]=Math.min(lim[k],c[k]+1);}
+  else if(b.dataset.dec){const k=b.dataset.dec;c[k]=Math.max(-lim[k],c[k]-1);}
+  else if(b.dataset.ang)c.ang=+b.dataset.ang;
+  else if(b.dataset.kind)c.kind=b.dataset.kind;
+  else if(b.dataset.k)c.k=+b.dataset.k;
+  else if(b.dataset.center==='R')randomCenter(c);
+  else if(b.dataset.center)c.P=b.dataset.center==='O'?{x:0,y:0}:{...c.pts[0]};
+  else return;
+  changed();
+});
+document.getElementById('tabs').addEventListener('click',e=>{const b=e.target.closest('.tab');if(!b)return;if(b.dataset.tab==='prac'){if(!ST.prac)startPrac(ST.lastPrac||1);return;}if(ST.prac){ST.prac=0;if(SAVED){ST.cfg=SAVED;SAVED=null;}ST.mode='show';renderPrac();}ST.tab=b.dataset.tab;changed();});
+document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{if(ST.prac&&b.dataset.mode==='show')return;ST.mode=b.dataset.mode;changed();}));
+
+/* ---------- grid interaction ---------- */
+const svg=document.getElementById('grid');let drag=null;
+function toGrid(e){const pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const q=pt.matrixTransform(svg.getScreenCTM().inverse());
+  const cl=v=>Math.max(-N,Math.min(N,v));return{x:cl(Math.round((q.x-M)/S-N)),y:cl(Math.round(N-(q.y-M)/S))};}
+svg.addEventListener('pointerdown',e=>{
+  if(ST.mode==='try'){tryClick(toGrid(e));return;}
+  const h=e.target.closest('[data-h]');if(!h)return;
+  drag=h.dataset.h;svg.setPointerCapture(e.pointerId);e.preventDefault();
+});
+svg.addEventListener('pointermove',e=>{
+  if(!drag)return;const g=toGrid(e),c=ST.cfg[ST.tab];
+  if(drag==='P'){if(c.P.x===g.x&&c.P.y===g.y)return;c.P=g;}
+  else{const i=+drag,p=c.pts[i];if(p.x===g.x&&p.y===g.y)return;
+    if(c.pts.some((q,j)=>j!==i&&q.x===g.x&&q.y===g.y))return;c.pts[i]=g;}
+  stop();ST.s=0;buildPlan();renderSetup();render();
+});
+['pointerup','pointercancel'].forEach(ev=>svg.addEventListener(ev,()=>{drag=null;}));
+document.addEventListener('keydown',e=>{if(ST.mode!=='show')return;
+  if(e.key==='ArrowRight'){e.preventDefault();next();}else if(e.key==='ArrowLeft'){e.preventDefault();back();}});
+
+/* ---------- handout practice problems (same order as the handout) ---------- */
+const PRAC=[
+  {tab:'trans',c:{pts:[{x:-6,y:3},{x:-3,y:6},{x:-2,y:2}],a:6,b:-4}},
+  {tab:'rot',c:{pts:[{x:4,y:0},{x:5,y:3},{x:2,y:2}],P:{x:1,y:-1},ang:90}},
+  {tab:'rot',c:{pts:[{x:-5,y:3},{x:-3,y:6},{x:-1,y:4}],P:{x:-2,y:1},ang:180}},
+  {tab:'rot',c:{pts:[{x:-5,y:2},{x:-3,y:5},{x:-2,y:1}],P:{x:0,y:0},ang:270}},
+  {tab:'rot',c:{pts:[{x:2,y:-6},{x:5,y:-5},{x:3,y:-2}],P:{x:3,y:-2},ang:-90,cn:'C'}},
+  {tab:'refl',c:{pts:[{x:-5,y:-2},{x:-3,y:-6},{x:-2,y:-3}],kind:'x',val:-1,P:{x:0,y:0}}},
+  {tab:'refl',c:{pts:[{x:1,y:-2},{x:4,y:-4},{x:5,y:-1}],kind:'y',val:1,P:{x:0,y:0}}},
+  {tab:'refl',c:{pts:[{x:4,y:1},{x:6,y:2},{x:3,y:-2}],kind:'yx',val:0,P:{x:0,y:0}}},
+  {tab:'refl',c:{pts:[{x:2,y:3},{x:5,y:1},{x:3,y:-1}],kind:'ynx',val:0,P:{x:0,y:0}}},
+  {tab:'refl',c:{pts:[{x:1,y:3},{x:3,y:4},{x:2,y:0}],kind:'pt',val:0,P:{x:-1,y:1}}},
+  {tab:'dil',c:{pts:[{x:-4,y:-4},{x:-2,y:-5},{x:-5,y:-2}],P:{x:-6,y:-5},k:2}},
+  {tab:'dil',c:{pts:[{x:-5,y:5},{x:3,y:5},{x:1,y:-3}],P:{x:-5,y:5},k:0.5,cn:'A'}}
+];
+let SAVED=null;
+function renderPrac(){
+  document.getElementById('pracbtns').innerHTML=PRAC.map((_,i)=>`<button class="pp ${ST.prac===i+1?'on':''} ${ST.pdone[i+1]?'done':''}" data-pp="${i+1}" aria-label="Practice Problem ${i+1}">${i+1}${ST.pdone[i+1]?' ✓':''}</button>`).join('');
+}
+function startPrac(n){
+  if(n<1||n>PRAC.length)return;
+  if(!ST.prac)SAVED=JSON.parse(JSON.stringify(ST.cfg));
+  const p=PRAC[n-1];
+  ST.cfg[p.tab]=JSON.parse(JSON.stringify(p.c));
+  ST.prac=n;ST.lastPrac=n;ST.tab=p.tab;ST.mode='try';
+  renderPrac();changed();
+}
+function exitPrac(){
+  ST.prac=0;if(SAVED){ST.cfg=SAVED;SAVED=null;}
+  renderPrac();changed();
+}
+document.getElementById('pracbtns').addEventListener('click',e=>{const b=e.target.closest('[data-pp]');if(b)startPrac(+b.dataset.pp);});
+renderPrac();
+drawBg();changed();
+</script>
+</body>
+</html>
