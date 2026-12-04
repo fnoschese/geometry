@@ -17,7 +17,7 @@ header h1{margin:0;font-size:20px}
 .step.cur{outline:3px solid var(--gold);outline-offset:1px}
 .step.fin{background:#fff3c4}
 #main{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(320px,.95fr);gap:16px;padding:16px;max-width:1300px;margin:0 auto}
-@media (max-width:900px){#main{grid-template-columns:1fr;padding:10px}}
+@media (max-width:900px){#main{grid-template-columns:minmax(0,1fr);padding:10px}}
 .card{background:var(--card);border-radius:12px;box-shadow:0 1px 4px rgba(0,0,0,.08);padding:14px 16px}
 #gridcard{align-self:start;position:sticky;top:120px}
 @media (max-width:900px){#gridcard{position:static}}
@@ -67,6 +67,27 @@ input[type=range]{width:min(260px,60vw);accent-color:var(--purple)}
 .legend{font-size:14px;color:var(--muted);margin-top:4px}
 .sw{display:inline-block;width:14px;height:4px;vertical-align:middle;margin:0 4px 0 10px}
 sub{font-size:72%}
+#ptable{margin:10px 0;overflow-x:auto}
+#ptable table.tight th,#ptable table.tight td{padding:4px 5px}
+#ptable table.tight input{width:38px;font-size:16px;padding:4px 2px}
+#ptable table.tight th,#ptable table.tight td{font-size:15px}
+#ptable table.tight th.arrowc,#ptable table.tight td.arrowc{padding:0 2px}
+#ptable{max-width:100%}
+#ptable table{border-collapse:collapse}
+#ptable th,#ptable td{border:1px solid #d9d2ea;padding:4px 10px;text-align:center;white-space:nowrap}
+#ptable th{background:#f1ecfa;color:var(--purple)}
+#ptable input{width:56px;font-size:17px;padding:4px;border:1.5px solid #aaa;border-radius:6px;text-align:center}
+#ptable input.err{border-color:var(--bad);background:#fdecea}
+#ptable input.good{border-color:var(--good);background:#e6f4ea}
+#ptable input:disabled{color:#222;-webkit-text-fill-color:#222;opacity:1;font-weight:700}
+#ptable input:disabled:placeholder-shown{background:#f2f2f2;font-weight:400;border-color:#ccc}
+#ptable button:disabled{opacity:.45;cursor:default}
+#ptable input::placeholder{color:#aaa;-webkit-text-fill-color:#aaa;font-weight:400}
+#ptable .arrowc{border:0;background:none;color:var(--muted)}
+#ptable .mark{border:0;background:none;min-width:22px;font-size:18px}
+#ptable td.img{font-weight:700}
+#ptable .tnote{font-size:14px;color:var(--muted);margin-top:4px}
+.summary ul{margin:6px 0;padding-left:22px}.summary li{margin:6px 0}
 </style>
 </head>
 <body>
@@ -77,7 +98,7 @@ sub{font-size:72%}
 <div id="main">
 <div class="card" id="gridcard"><svg id="grid" xmlns="http://www.w3.org/2000/svg"></svg><div id="gridnote"></div>
 <div class="legend"><span class="sw" style="background:#4b2e83"></span>pre-image<span class="sw" style="background:#b8860b"></span>image<span id="legendmid"></span></div></div>
-<div class="card"><h2 id="stitle"></h2><div id="stext"></div><div id="controls"></div><div id="info"></div><div id="qs"></div>
+<div class="card"><h2 id="stitle"></h2><div id="stext"></div><div id="controls"></div><div id="ptable"></div><div id="info"></div><div id="qs"></div>
 <div class="navrow"><button id="prev">← Back</button><button id="next">Next →</button></div></div>
 </div>
 <div id="finish" style="display:none"></div>
@@ -135,11 +156,20 @@ window.G = G;
 
 // ---------------- expression parsing (for rules) ----------------
 function exprFn(str) {
+  // Small safe parser (no eval / new Function, so it works where scripts are locked down)
   if (str == null) return null;
-  let s = String(str).toLowerCase().replace(/[−–—]/g, '-').replace(/½/g, '(1/2)').replace(/\s+/g, '').replace(/×|·/g, '*');
+  let s = String(str).toLowerCase().replace(/[−–—]/g, '-').replace(/½/g, '(1/2)').replace(/\s+/g, '')
+    .replace(/[×·•∙*]/g, '*').replace(/÷/g, '/').replace(/(\d),(\d)/g, '$1.$2');
   if (!s || /[^0-9xy+\-*/().]/.test(s)) return null;
-  s = s.replace(/(\d|\))(?=[xy(])/g, '$1*').replace(/([xy])(?=[\d(xy])/g, '$1*');
-  try { const f = new Function('x', 'y', `return (${s});`); f(1, 2); return f; } catch (e) { return null; }
+  const t = s.match(/\d*\.?\d+|[xy+\-*/()]/g); if (!t || t.join('') !== s) return null;
+  let i = 0;
+  const peek = () => t[i];
+  const startsFactor = (c) => c != null && (/^[\d.]/.test(c) || c === 'x' || c === 'y' || c === '(');
+  function expr() { let n = term(); while (peek() === '+' || peek() === '-') { const op = t[i++]; const r = term(); const l = n; n = op === '+' ? (x, y) => l(x, y) + r(x, y) : (x, y) => l(x, y) - r(x, y); } return n; }
+  function term() { let n = unary(); for (;;) { const c = peek(); if (c === '*' || c === '/') { i++; const r = unary(), l = n; n = c === '*' ? (x, y) => l(x, y) * r(x, y) : (x, y) => l(x, y) / r(x, y); } else if (startsFactor(c)) { const r = atom(), l = n; n = (x, y) => l(x, y) * r(x, y); } else return n; } }
+  function unary() { if (peek() === '-') { i++; const a = unary(); return (x, y) => -a(x, y); } if (peek() === '+') { i++; return unary(); } return atom(); }
+  function atom() { const c = t[i++]; if (c == null) throw 0; if (c === 'x') return (x) => x; if (c === 'y') return (x, y) => y; if (c === '(') { const e = expr(); if (t[i++] !== ')') throw 0; return e; } if (/^[\d.]/.test(c)) { const v = parseFloat(c); return () => v; } throw 0; }
+  try { const f = expr(); if (i !== t.length) return null; if (!isFinite(f(1, 2))) return null; return f; } catch (e) { return null; }
 }
 const TESTPTS = [[1, 2], [-3, 5], [4, -7], [0.5, 3], [-2, -6]];
 function sameExpr(a, b) {
@@ -172,7 +202,7 @@ function makeView(range) {
   const [x0, x1, y0, y1] = range; const W = 600, pad = 26; const u = (W - 2 * pad) / (x1 - x0);
   return { x0, x1, y0, y1, u, W, H: 2 * pad + (y1 - y0) * u, X: (x) => pad + (x - x0) * u, Y: (y) => pad + (y1 - y) * u, ix: (px) => x0 + (px - pad) / u, iy: (py) => y1 - (py - pad) / u };
 }
-const COLORS = { pre: '#4b2e83', img: '#b8860b', mid: '#1b7f79', target: '#9a9a9a', ghost: '#9a9a9a', line: '#c0392b', aux: '#555', click: '#1565c0' };
+const COLORS = { bad: '#c62828', pre: '#4b2e83', img: '#b8860b', mid: '#1b7f79', target: '#9a9a9a', ghost: '#9a9a9a', line: '#c0392b', aux: '#555', click: '#1565c0' };
 
 function clipLine(a, b, v) { // infinite line through a,b clipped to view
   const dx = b[0] - a[0], dy = b[1] - a[1]; const ts = [];
@@ -200,7 +230,24 @@ function renderSVG() {
     if (v.y0 < 0 && v.y1 > 0) sv('text', { x: v.X(v.x1) - 4, y: v.Y(0) - 6, 'font-size': 14, 'font-style': 'italic', 'text-anchor': 'end' }, gg).textContent = 'x';
     if (v.x0 < 0 && v.x1 > 0) sv('text', { x: v.X(0) + 7, y: v.Y(v.y1) + 13, 'font-size': 14, 'font-style': 'italic' }, gg).textContent = 'y';
   }
-  const shapes = scr.draw(S) || [];
+  const preMode = !!(scr.ptable && scr.ptable.preBlank);
+  if (preMode) {
+    S.animF = animFrac(); const pts0 = S[scr.ptable.key || 'pts'];
+    S.preRowOk = (S.preOk || scr.ptable.rotateBtn) ? pts0.map(() => true) : pts0.map((q, a) => !!S.preG && [0, 1].every(b => parseNum(S.preG[a][b]) === q[b]));
+    S.imgRowOk = S.animF >= 1 ? tblRows().map(r => r.ok === true) : pts0.map(() => false);
+  }
+  if (scr.table || scr.anim) S.animF = animFrac();
+  let shapes = scr.draw(S) || [];
+  if (preMode && !S.preOk) {
+    shapes = shapes.filter(sh => sh.cls !== 'img' && !sh.needImg && !sh.animImg);
+  } else if (preMode && S.animF < 1) {
+    shapes = shapes.filter(sh => !sh.needImg);
+  } else if (scr.ptable && !tblDone()) {
+    if (!preMode) shapes = shapes.filter(sh => sh.cls !== 'img' && !sh.needImg);
+    const rows = tblRows(), nm = scr.ptable.names || ABC_;
+    if (!preMode && rows.every(r => r.g)) shapes.push({ t: 'poly', pts: rows.map(r => r.g), cls: 'bad', dash: true, w: 2 });
+    rows.forEach((r, i) => { if (r.g && inView(r.g) && !(preMode && r.ok)) shapes.push({ t: 'pt', p: r.g, label: preMode ? null : nm[i] + '′', cls: r.ok ? 'img' : 'bad', big: true }); });
+  }
   // click-question markers
   for (const q of qList()) {
     const st = store.q[q.key];
@@ -213,14 +260,16 @@ function renderSVG() {
     if (sh.t === 'poly' || sh.t === 'path') {
       const P = sh.pts; if (!P || !P.length) continue;
       const d = P.map((p, i) => (i ? 'L' : 'M') + v.X(p[0]) + ',' + v.Y(p[1])).join('') + (sh.t === 'poly' && !sh.open ? 'Z' : '');
-      sv('path', { d, fill: sh.fill ? c : (sh.cls === 'pre' ? 'rgba(75,46,131,0.10)' : sh.cls === 'img' ? 'rgba(184,134,11,0.14)' : sh.cls === 'mid' ? 'rgba(27,127,121,0.10)' : 'none'), 'fill-opacity': sh.fill ? 0.35 : 1, stroke: c, 'stroke-width': sh.w || 2.5, 'stroke-dasharray': sh.dash ? '7 5' : 'none', 'stroke-linejoin': 'round' }, gg);
+      sv('path', { d, fill: sh.fill ? c : (sh.cls === 'pre' ? 'rgba(75,46,131,0.10)' : sh.cls === 'img' ? 'rgba(184,134,11,0.14)' : sh.cls === 'mid' ? 'rgba(27,127,121,0.10)' : (sh.cls === 'ghost' && sh.segCls) ? 'rgba(154,154,154,0.10)' : 'none'), 'fill-opacity': sh.fill ? 0.35 : 1, stroke: sh.segCls ? 'none' : c, 'stroke-width': sh.w || 2.5, 'stroke-dasharray': sh.dash ? '7 5' : 'none', 'stroke-linejoin': 'round' }, gg);
+      if (sh.segCls) P.forEach((p, i) => { const q = P[(i + 1) % P.length]; sv('line', { x1: v.X(p[0]), y1: v.Y(p[1]), x2: v.X(q[0]), y2: v.Y(q[1]), stroke: col(sh.segCls[i]), 'stroke-width': sh.w || 2.5, 'stroke-linecap': 'round' }, gg); });
       if (sh.labels) {
         const cx = P.reduce((a, p) => a + p[0], 0) / P.length, cy = P.reduce((a, p) => a + p[1], 0) / P.length;
         P.forEach((p, i) => {
           if (!sh.labels[i]) return;
           let dx = p[0] - cx, dy = p[1] - cy; const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
-          sv('circle', { cx: v.X(p[0]), cy: v.Y(p[1]), r: 4, fill: c }, gg);
-          const t = sv('text', { x: v.X(p[0]) + dx * 16, y: v.Y(p[1]) - dy * 16 + 5, 'font-size': 15, 'font-weight': 700, 'text-anchor': 'middle', fill: c, stroke: '#fff', 'stroke-width': 4, 'paint-order': 'stroke' }, gg);
+          const vc = sh.vCls ? col(sh.vCls[i]) : c;
+          sv('circle', { cx: v.X(p[0]), cy: v.Y(p[1]), r: 4, fill: vc }, gg);
+          const t = sv('text', { x: v.X(p[0]) + dx * 16, y: v.Y(p[1]) - dy * 16 + 5, 'font-size': 15, 'font-weight': 700, 'text-anchor': 'middle', fill: vc, stroke: '#fff', 'stroke-width': 4, 'paint-order': 'stroke' }, gg);
           t.textContent = sh.labels[i];
           if (sh.drag) handles.push({ p, cb: (np) => sh.drag(i, np) });
         });
@@ -255,8 +304,9 @@ function renderSVG() {
     const c = sv('circle', { cx: v.X(hd.p[0]), cy: v.Y(hd.p[1]), r: 15, fill: 'rgba(75,46,131,0.12)', stroke: 'rgba(75,46,131,0.55)', 'stroke-width': 1.5, class: 'handle' }, svg);
     c.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); dragCb = hd.cb; svg.setPointerCapture(e.pointerId); });
   }
-  $('#gridnote').innerHTML = handles.length ? 'Drag the shaded circles to move points.' : '';
+  $('#gridnote').innerHTML = handles.length ? 'Drag the shaded circles to move points.' : (preMode && !S.preOk) ? (scr.ptable.rotateBtn ? 'Click <b>Rotate △ABC</b> to watch it turn.' : 'Type the coordinates of A, B, and C in the table.') : (preMode && S.animF < 1) ? 'Watch △ABC rotate…' : (scr.ptable ? (tblDone() ? (scr.ptable.noTest ? 'All image points are correct!' : 'All image points are correct! Change A, B, or C to test your rule again.') : 'Your image points show on the grid: gold if correct, red if not yet.') : '');
   const cq = activeClick();
+  if (scr.note) $('#gridnote').innerHTML = scr.note(S);
   $('#gridnote').innerHTML += cq ? ` <b class="clicknote">Click the grid to place ${cq.label || 'the point'}.</b>` : '';
 }
 function svgPoint(e) {
@@ -267,6 +317,8 @@ function snap(p) { const st = (ACT.screens[cur].snap || 1); return [Math.round(p
 function inView(p) { return p[0] >= view.x0 && p[0] <= view.x1 && p[1] >= view.y0 && p[1] <= view.y1; }
 
 // ---------------- questions ----------------
+window.runAnim = runAnim; window.parseNum = parseNum; window.inView = (p) => inView(p);
+window.qOk = (j) => !!(store.q[cur + ':' + j] || {}).ok;
 function qList() { const scr = ACT.screens[cur]; if (!scr || !scr.qs) return []; return scr.qs.map((q, i) => Object.assign(q, { key: cur + ':' + i })); }
 function activeClick() { return qList().find(q => q.type === 'click' && !(store.q[q.key] && store.q[q.key].ok)) || null; }
 const ans = (q) => (typeof q.answer === 'function' ? q.answer(S) : q.answer);
@@ -309,6 +361,7 @@ function record(q, ok, val) {
 function renderQs() {
   const box = $('#qs'); box.innerHTML = '';
   qList().forEach((q, qi) => {
+    if (q.after && !q.after.every(j => (store.q[cur + ':' + j] || {}).ok)) return;
     const st = store.q[q.key] || {};
     const div = h('div', { class: 'q' + (st.ok ? ' ok' : '') });
     div.appendChild(h('div', { class: 'qtext' }, q.q));
@@ -323,7 +376,7 @@ function renderQs() {
       if ((store.q[q.key] || {}).hint) hintSpan.innerHTML = 'Hint: ' + hintFor(q); else fb.appendChild(b);
       fb.appendChild(hintSpan);
     };
-    const submit = (val) => { const ok = checkQ(q, val); record(q, ok, val); refreshNav(); renderQs(); if (q.type === 'click') renderSVG(); };
+    const submit = (val) => { const ok = checkQ(q, val); record(q, ok, val); refreshNav(); renderQs(); renderSVG(); };
     if (q.type === 'mc') {
       const row = h('div', { class: 'choices' });
       q.choices.forEach((c, i) => {
@@ -362,6 +415,98 @@ function renderQs() {
   });
 }
 
+// ---------------- pre-image entry + rotation animation (ptable.preBlank) ----------------
+const ANIM_MS = 2200;
+function animFrac() { if (!S || !S.preOk) return 0; if (!S.animStart) return 1; const t = Math.min(1, (Date.now() - S.animStart) / ANIM_MS); return t * t * (3 - 2 * t); }
+window.animFrac = animFrac;
+function runAnim() {
+  const scr0 = ACT.screens[cur], S0 = S;
+  const loop = () => { if (S !== S0 || ACT.screens[cur] !== scr0) return; renderSVG(); if (animFrac() < 1) requestAnimationFrame(loop); else { renderTable(); update(false); } };
+  requestAnimationFrame(loop);
+}
+// ---------------- coordinate table (students type the image) ----------------
+let tableFill = null;
+const ABC_ = ['A', 'B', 'C'];
+function tblGuess() { const T = ACT.screens[cur].ptable; S.guess = S.guess || {}; const k = T.gkey ? T.gkey(S) : 'k'; const n = S[T.key || 'pts'].length; if (!S.guess[k]) S.guess[k] = Array.from({ length: n }, () => ['', '']); (T.given || []).forEach(i => { const q = T.img(S)[i]; S.guess[k][i] = [String(q[0]), String(q[1])]; }); return S.guess[k]; }
+function tblRows() { // [{g:[x,y]|null, ok:bool|null}]
+  const T = ACT.screens[cur].ptable; const im = T.img(S); const g = tblGuess();
+  return im.map((q, i) => { const x = parseNum(g[i][0]), y = parseNum(g[i][1]); if (isNaN(x) || isNaN(y)) return { g: null, ok: null }; return { g: [x, y], ok: Math.abs(x - q[0]) < 1e-6 && Math.abs(y - q[1]) < 1e-6 }; });
+}
+function tblDone() { const scr = ACT.screens[cur]; if (!scr || !scr.ptable) return true; return tblRows().every(r => r.ok); }
+window.tblDone = tblDone;
+function renderTable() {
+  const scr = ACT.screens[cur]; const box = $('#ptable'); box.innerHTML = ''; tableFill = null;
+  if (scr.table) { box.style.display = ''; scr.table(box, S, { h, num, parseNum, update: () => update(false), redraw: renderSVG, rerender: renderTable, anim: () => { S.preOk = true; S.animStart = Date.now(); renderTable(); update(false); runAnim(); } }); return; }
+  const T = scr.ptable; if (!T) { box.style.display = 'none'; return; }
+  box.style.display = '';
+  const key = T.key || 'pts', names = T.names || ABC_, pts = S[key];
+  const [x0, x1, y0, y1] = scr.range || [-10, 10, -10, 10];
+  const preLock = !!(T.preBlank && !T.rotateBtn && !S.preOk); const imgLock = !!(T.preBlank && animFrac() < 1);
+  if (preLock && !S.preG) S.preG = pts.map(() => ['', '']);
+  const tbl = h('table');
+  tbl.appendChild(h('tr', {}, '<th>Point</th><th>x</th><th>y</th><th class="arrowc"></th><th>Image</th><th>x</th><th>y</th><th></th>'));
+  const gIns = [], marks = [];
+  pts.forEach((p, i) => {
+    const tr = h('tr');
+    tr.appendChild(h('td', { class: 'pre' }, names[i]));
+    [0, 1].forEach(j => {
+      const td = h('td'); const inp = h('input', { type: 'text', autocomplete: 'off', 'aria-label': names[i] + (j ? ' y' : ' x') });
+      if (preLock) {
+        inp.value = S.preG[i][j];
+        const mark = () => { const v = parseNum(inp.value); inp.classList.toggle('good', inp.value !== '' && v === p[j]); inp.classList.toggle('err', inp.value !== '' && v !== p[j]); };
+        mark();
+        inp.addEventListener('input', () => {
+          S.preG[i][j] = inp.value; mark(); renderSVG();
+          if (pts.every((q, a) => [0, 1].every(b => parseNum(S.preG[a][b]) === q[b]))) { S.preOk = true; S.animStart = Date.now(); renderTable(); update(false); runAnim(); }
+        });
+        inp.addEventListener('focus', () => inp.select());
+        td.appendChild(inp); tr.appendChild(td);
+        return;
+      }
+      inp.value = num(p[j]).replace('−', '-'); if ((T.given || []).includes(i) || T.noTest) inp.disabled = true;
+      inp.addEventListener('input', () => {
+        const v = parseNum(inp.value); const lo = j ? y0 : x0, hi = j ? y1 : x1;
+        if (Number.isInteger(v) && v >= lo && v <= hi) { inp.classList.remove('err'); S[key][i][j] = v; update(false); }
+        else inp.classList.add('err');
+      });
+      inp.addEventListener('focus', () => inp.select());
+      td.appendChild(inp); tr.appendChild(td);
+    });
+    tr.appendChild(h('td', { class: 'arrowc' }, '→'));
+    tr.appendChild(h('td', { class: 'img' }, names[i] + '′'));
+    const row = [];
+    [0, 1].forEach(j => {
+      const td = h('td'); const inp = h('input', { type: 'text', autocomplete: 'off', class: 'gin', 'aria-label': names[i] + '′ ' + (j ? 'y' : 'x') });
+      if ((T.given || []).includes(i) || imgLock) inp.disabled = true;
+      inp.addEventListener('input', () => { tblGuess()[i][j] = inp.value; update(false); });
+      td.appendChild(inp); tr.appendChild(td); row.push(inp);
+    });
+    gIns.push(row);
+    const mk = h('td', { class: 'mark' }); marks.push(mk); tr.appendChild(mk);
+    tbl.appendChild(tr);
+  });
+  box.appendChild(tbl);
+  if (T.rotateBtn && !S.preOk) {
+    const nt = h('div', { class: 'tnote' }); const rb2 = h('button', { class: 'check' }, 'Rotate △ABC');
+    rb2.addEventListener('click', () => { const k = T.gkey ? T.gkey(S) : 'k'; S.spun = S.spun || {}; S.spun[k] = true; S.preOk = true; S.animStart = Date.now(); renderTable(); update(false); runAnim(); });
+    nt.appendChild(rb2); nt.appendChild(document.createTextNode(' Then type the coordinates of A′, B′, and C′.')); box.appendChild(nt); tableFill = () => { }; return;
+  }
+  if (preLock || imgLock) { box.appendChild(h('div', { class: 'tnote' }, preLock ? 'Type the coordinates of A, B, and C from the grid. When they are all right, watch the triangle rotate.' : 'Watch the triangle rotate. Then type the coordinates of A′, B′, and C′.')); tableFill = () => { }; return; }
+  const note = h('div', { class: 'tnote' }, T.noTest ? 'Type the coordinates of each image point.' : `Type the coordinates of each image point. Change A, B, and C (whole numbers from ${num(x0)} to ${num(x1)}) to test your rule on new points. `);
+  const rb = h('button', { class: 'link' }, 'Reset points');
+  rb.addEventListener('click', () => { const st0 = typeof scr.state === 'function' ? scr.state() : scr.state; S[key] = JSON.parse(JSON.stringify(st0[key])); renderTable(); update(false); });
+  if (!T.noTest) note.appendChild(rb); box.appendChild(note);
+  tableFill = () => {
+    const g = tblGuess(), rows = tblRows();
+    rows.forEach((r, i) => {
+      gIns[i].forEach((inp, j) => { if (document.activeElement !== inp) inp.value = g[i][j]; inp.classList.toggle('good', r.ok === true); inp.classList.toggle('err', r.ok === false); });
+      marks[i].innerHTML = r.ok === true ? '<span class="good">✓</span>' : r.ok === false ? '<span class="bad">✗</span>' : '';
+    });
+  };
+  tableFill();
+}
+
+
 // ---------------- controls ----------------
 function renderControls() {
   const scr = ACT.screens[cur]; const box = $('#controls'); box.innerHTML = '';
@@ -370,7 +515,7 @@ function renderControls() {
     const row = h('div', { class: 'ctl' });
     if (c.label) row.appendChild(h('span', { class: 'clabel' }, c.label));
     if (c.t === 'buttons') {
-      c.options.forEach(([val, lab]) => { const b = h('button', { class: 'seg' + (S[c.key] === val ? ' on' : '') }, lab); b.addEventListener('click', () => { S[c.key] = val; if (c.on) c.on(S); update(true); }); row.appendChild(b); });
+      c.options.forEach(([val, lab]) => { const b = h('button', { class: 'seg' + (S[c.key] === val ? ' on' : '') }, lab); b.addEventListener('click', () => { const ch = S[c.key] !== val; S[c.key] = val; if (c.on) c.on(S); const T0 = ACT.screens[cur].ptable; if (ch && ACT.screens[cur].table) renderTable(); if (ch && T0 && T0.rotateBtn) { S.preOk = !!(S.spun && S.spun[T0.gkey ? T0.gkey(S) : 'k']); S.animStart = null; renderTable(); } else if (ch && T0 && T0.preBlank && S.preOk) { S.animStart = Date.now(); renderTable(); runAnim(); } update(true); }); row.appendChild(b); });
     } else if (c.t === 'slider') {
       const inp = h('input', { type: 'range', min: c.min, max: c.max, step: c.step || 1, value: S[c.key] });
       const out = h('span', { class: 'sval' }, (c.fmt || num)(S[c.key]));
@@ -387,8 +532,9 @@ function renderControls() {
 }
 function update(rebuildControls) {
   renderSVG();
+  if (tableFill) tableFill();
   const scr = ACT.screens[cur];
-  $('#info').innerHTML = scr.info ? scr.info(S) : ''; $('#info').style.display = scr.info ? '' : 'none';
+  $('#info').innerHTML = scr.info ? ((scr.infoNeedsImg && !tblDone()) ? '<span class="muted">Fill in all of the image coordinates correctly to see this.</span>' : scr.info(S)) : ''; $('#info').style.display = scr.info ? '' : 'none';
   if (rebuildControls) renderControls();
   // tasks auto-check
   let changed = false;
@@ -430,7 +576,7 @@ function go(i) {
   $('#stext').innerHTML = scr.text || '';
   $('#prev').disabled = i === 0;
   $('#next').textContent = i === ACT.screens.length - 1 ? 'Finish →' : 'Next →';
-  renderControls(); update(false); renderQs(); window.scrollTo(0, 0);
+  renderControls(); renderTable(); update(false); renderQs(); window.scrollTo(0, 0);
 }
 function renderFinish() {
   const st = stats(); const box = $('#finish');
@@ -451,10 +597,23 @@ function start() {
   $('#prev').addEventListener('click', () => go(Math.max(0, cur - 1)));
   $('#next').addEventListener('click', () => go(cur + 1));
   const svg = $('#grid');
-  svg.addEventListener('pointermove', (e) => { if (!dragCb) return; const p = snap(svgPoint(e)); if (!inView(p)) return; dragCb(p); update(false); });
-  const end = () => { dragCb = null; };
-  svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', end);
+  // segment drawing (screens with onSegment): press, drag, release; endpoints snap to the grid
+  svg.addEventListener('pointerdown', (e) => {
+    const scr0 = ACT.screens[cur]; if (!scr0 || !scr0.onSegment || dragCb) return;
+    const p = snap(svgPoint(e)); if (!inView(p)) return;
+    e.preventDefault(); S.rubber = [p, p]; svg.setPointerCapture(e.pointerId); renderSVG();
+  });
+  svg.addEventListener('pointermove', (e) => {
+    if (S && S.rubber) { const p = snap(svgPoint(e)); if (inView(p) && !G.same(p, S.rubber[1])) { S.rubber[1] = p; renderSVG(); } return; }
+    if (!dragCb) return; const p = snap(svgPoint(e)); if (!inView(p)) return; dragCb(p); update(false);
+  });
+  const end = () => {
+    dragCb = null;
+    if (S && S.rubber) { const [a, b] = S.rubber; S.rubber = null; const scr0 = ACT.screens[cur]; if (scr0 && scr0.onSegment) scr0.onSegment(S, a, b); update(false); }
+  };
+  svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', () => { if (S) S.rubber = null; dragCb = null; renderSVG(); });
   svg.addEventListener('click', (e) => {
+    const scr0 = ACT.screens[cur]; if (scr0 && scr0.onSegment) return; if (scr0 && scr0.onClick) { const p0 = snap(svgPoint(e)); if (inView(p0)) { scr0.onClick(S, p0); if (scr0.table) renderTable(); update(false); } return; }
     const q = activeClick(); if (!q) return; const p = snap(svgPoint(e)); if (!inView(p)) return;
     const ok = checkQ(q, p); record(q, ok, p); renderSVG(); renderQs(); refreshNav();
   });
@@ -505,100 +664,234 @@ function presQs(a) {
 // generic draggable triangle helper: returns drag fn that writes into s.pts
 const dragPts = (s, key = 'pts') => (i, p) => { s[key][i] = p; };
 
-const kfmt = (k) => G.num(k);
+const kfmt = (k) => k === 0.5 ? '½' : k === 0.25 ? '¼' : k === 0.75 ? '¾' : G.num(k);
 const lineEq = (a, b) => { // slope-intercept text
   const m = G.slope(a, b); if (!isFinite(m)) return 'x = ' + G.num(a[0]);
   const c = a[1] - m * a[0]; const mt = Math.abs(m - 1) < 1e-9 ? '' : Math.abs(m + 1) < 1e-9 ? '−' : G.num(m);
   return 'y = ' + (Math.abs(m) < 1e-9 ? G.num(c) : mt + 'x' + (Math.abs(c) < 1e-9 ? '' : (c > 0 ? ' + ' : ' − ') + G.num(Math.abs(c))));
 };
-window.ACTIVITY = {
-  id: 'dilations', title: 'Dilations Discovery',
-  intro: '<p>In this activity you will discover the rule for a <b>dilation</b>, dilate from a point other than the origin, find out what happens to lines, and find out what a dilation keeps the same.</p>',
-  summary: '<p>A dilation needs a <b>center</b> and a <b>scale factor k</b>. If no center is given, the center is the origin.</p><p><b>D<sub>k</sub>(x, y) = (kx, ky)</b> (center at the origin). Image length = k × pre-image length.</p><p>Center at another point P: count from P, multiply by k, then count that much from P.</p><p>A line through the center maps onto itself. A line that does not pass through the center maps onto a <b>parallel</b> line.</p><p>A dilation preserves angle measure and orientation, but not distance, so the image is <b>similar</b> (not congruent).</p>',
-  screens: [
-    {
-      title: 'Center at the origin',
-      text: '<p>Move the slider to change the scale factor <b>k</b>. Drag the vertices of △ABC. Turn on the rays from the origin.</p>',
-      state: { k: 2, pts: [[1, 1], [3, 1], [1, 3]], rays: true },
-      controls: [{ t: 'slider', key: 'k', label: 'Scale factor k =', min: 0.25, max: 3, step: 0.25, fmt: kfmt }, { t: 'toggle', key: 'rays', text: 'Show rays from the center' }],
-      draw: (s) => { const im = s.pts.map(p => G.dil(p, s.k)); const sh = [{ t: 'pt', p: [0, 0], label: 'O', cls: 'line' }]; if (s.rays) s.pts.forEach(p => { if (!G.same(p, [0, 0])) sh.push({ t: 'ray', a: [0, 0], b: p, cls: 'aux', w: 1 }); }); sh.push({ t: 'poly', pts: s.pts, cls: 'pre', labels: ABC, drag: dragPts(s) }, { t: 'poly', pts: im, cls: 'img', labels: pr(ABC) }); return sh; },
-      info: (s) => `<b>D<sub>${kfmt(s.k)}</sub></b><br>` + coordTable(ABC, s.pts, s.pts.map(p => G.dil(p, s.k))),
-      qs: [
-        { type: 'rule', q: 'Set k = 2. Rule for D<sub>2</sub>:', answer: ['2x', '2y'] },
-        { type: 'rule', q: 'Set k = ½ (0.5). Rule for D<sub>½</sub>:', answer: ['0.5x', '0.5y'], hint: 'You can type 1/2x or 0.5x.' },
-        { type: 'mc', q: 'Each image point is on the ray from the center through its…', choices: ['pre-image point', 'midpoint', 'origin', 'neighbor'], answer: 0 },
-        { type: 'mc', q: 'A scale factor <b>greater than 1</b> makes the image…', choices: ['larger', 'smaller', 'the same size'], answer: 0 },
-        { type: 'mc', q: 'A scale factor <b>between 0 and 1</b> makes the image…', choices: ['larger', 'smaller', 'the same size'], answer: 1 },
-      ],
+const O_ = { t: 'pt', p: [0, 0], label: 'O', cls: 'line' };
+const tblTask = (words) => ({ type: 'task', q: `Fill in the table correctly for ${words}. All three image points should be gold.`, check: () => window.tblDone(), hint: 'Multiply each coordinate by the scale factor.' });
+
+// ---------------- dilations from the origin: students type the image in the table ----------------
+const originScreen = ([k, kt, rule, tri, hint, extra]) => ({
+  title: `Scale factor ${kt}`,
+  text: `<p>△ABC is dilated by a <b>scale factor of ${kt}</b>. The <b>center of dilation</b> is the origin O. The dashed rays start at O and go through each vertex. <b>Type the coordinates of A′, B′, and C′ in the table.</b> Your points show up on the grid with a ✓ when they are right.</p>`,
+  state: { pts: tri, rays: true },
+  controls: [{ t: 'toggle', key: 'rays', text: 'Show rays from O' }],
+  draw: (s) => { const im = s.pts.map(p => G.dil(p, k)); const sh = [O_]; if (s.rays) s.pts.forEach(p => { if (!G.same(p, [0, 0])) sh.push({ t: 'ray', a: [0, 0], b: p, cls: 'aux', w: 1, dash: true }); }); sh.push({ t: 'poly', pts: s.pts, cls: 'pre', labels: ABC }, { t: 'poly', pts: im, cls: 'img', labels: pr(ABC) }); return sh; },
+  ptable: { names: ABC, noTest: true, img: (s) => s.pts.map(p => G.dil(p, k)) },
+  infoNeedsImg: true,
+  info: (s) => { const im = s.pts.map(p => G.dil(p, k)); return `<b>D<sub>${kt}</sub></b> &nbsp; AB = ${r2(G.dist(s.pts[0], s.pts[1]))}, &nbsp; A′B′ = ${r2(G.dist(im[0], im[1]))}`; },
+  qs: [tblTask(`D<sub>${kt}</sub>`), Object.assign({ type: 'rule', q: `Rule for D<sub>${kt}</sub>:`, answer: rule, after: [0] }, hint ? { hint } : {}), ...(extra || [])],
+});
+
+// ---------------- count-arrow dilation screens (center not at the origin) ----------------
+// Type the x count arrow, then the y count arrow, click Dilate to stretch the arrows by k,
+// then type the coordinates of the point where the stretched arrows end.
+const daCount = (s, i) => [s.T[i][0] - s.C[0], s.T[i][1] - s.C[1]];
+const daImg = (s, i) => G.dil(s.T[i], s.k, s.C);
+const daVal = (a) => { const x = parseNum(a[0]), y = parseNum(a[1]); return (isNaN(x) || isNaN(y)) ? null : [x, y]; };
+const daXOk = (s, i) => i === s.cv || parseNum(s.cnt[i][0]) === daCount(s, i)[0];
+const daCntOk = (s, i) => { if (i === s.cv) return true; const v = daVal(s.cnt[i]); return !!v && G.same(v, daCount(s, i)); };
+const daBy = (s) => (s.by[s.k] = s.by[s.k] || { im: [['', ''], ['', ''], ['', '']], spun: [false, false, false] });
+const daAnimating = (s) => s.preOk && animFrac() < 1;
+const daPlOk = (s, i) => daBy(s).spun[i] && !(i === daK(s) && daAnimating(s));
+const daImgOk = (s, i) => { if (i === s.cv) return true; const v = daVal(daBy(s).im[i]); return daBy(s).spun[i] && !!v && Math.abs(v[0] - daImg(s, i)[0]) < 1e-6 && Math.abs(v[1] - daImg(s, i)[1]) < 1e-6; };
+const daK = (s) => { const k = [0, 1, 2].find(i => !daImgOk(s, i)); return k === undefined ? 3 : k; };
+const daAllDone = (s, k) => { const k0 = s.k; s.k = k; const ok = daK(s) > 2; s.k = k0; return ok; };
+const daArrows = (pts, cls, extra = {}) => { const out = []; for (let j = 0; j < pts.length - 1; j++) if (!G.same(pts[j], pts[j + 1])) out.push(Object.assign({ t: 'arrow', a: pts[j], b: pts[j + 1], cls, dash: true, w: 2.5 }, extra)); return out; };
+
+function dilArrowScreen(o) {
+  // o: { title, text, center, cname, tri, cv, ks: [[k,label]...], k0, qs, range }
+  const scr = {
+    title: o.title, text: o.text, range: o.range,
+    state: { C: o.center, T: o.tri, cv: o.cv == null ? null : o.cv, k: o.k0, cnt: [['', ''], ['', ''], ['', '']], by: {}, preOk: false, animStart: null },
+    table: (box, s, api) => {
+      const { h } = api, pn = api.parseNum, k = daK(s), b = daBy(s), N = o.cname;
+      const t1 = h('table', { class: 'tight' });
+      t1.appendChild(h('tr', {}, `<th>Point</th><th colspan="2">1. Count from ${N}</th><th>2.</th><th colspan="3">3. Image</th><th></th>`));
+      const cIns = [], iIns = [], marks = [];
+      const gate = () => [daK(s), ...[0, 1, 2].map(i => daXOk(s, i)), ...[0, 1, 2].map(i => daCntOk(s, i)), ...[0, 1, 2].map(i => daPlOk(s, i))].join();
+      [0, 1, 2].forEach(i => {
+        const tr = h('tr'); if (i > k) tr.style.opacity = '0.45';
+        if (i === s.cv) {
+          tr.style.opacity = ''; tr.appendChild(h('td', { class: 'pre' }, ABC[i] + F(s.T[i])));
+          tr.appendChild(h('td', { colspan: '3', class: 'muted' }, 'center: does not move'));
+          tr.appendChild(h('td', { class: 'img' }, ABC[i] + '′')); tr.appendChild(h('td', { colspan: '2', class: 'img' }, F(s.T[i])));
+          const mk = h('td', { class: 'mark' }); marks.push(mk); tr.appendChild(mk); cIns.push([]); iIns.push([]); t1.appendChild(tr); return;
+        }
+        tr.appendChild(h('td', { class: 'pre' }, ABC[i] + F(s.T[i])));
+        const row = []; [0, 1].forEach(j => { const td = h('td'); const inp = h('input', { type: 'text', autocomplete: 'off', placeholder: j ? 'y' : 'x', 'aria-label': `count from ${N} to ${ABC[i]} ${j ? 'y' : 'x'}` });
+          inp.value = s.cnt[i][j]; inp.disabled = i !== k || daCntOk(s, i) || (j === 1 && !daXOk(s, i));
+          inp.addEventListener('input', () => { const was = gate(); s.cnt[i][j] = inp.value; if (gate() !== was) { api.rerender(); api.update(); return; } paint(); api.update(); });
+          inp.addEventListener('focus', () => inp.select()); td.appendChild(inp); tr.appendChild(td); row.push(inp); });
+        cIns.push(row);
+        const bt = h('td'); const btn = h('button', { class: 'check' }, b.spun[i] ? 'Dilated' : 'Dilate ' + ABC[i]);
+        btn.disabled = i !== k || b.spun[i] || !daCntOk(s, i);
+        btn.addEventListener('click', () => { b.spun[i] = true; api.anim(); });
+        bt.appendChild(btn); tr.appendChild(bt);
+        tr.appendChild(h('td', { class: 'img' }, ABC[i] + '′'));
+        const row2 = []; [0, 1].forEach(j => { const td = h('td'); const inp = h('input', { type: 'text', autocomplete: 'off', placeholder: j ? 'y' : 'x', 'aria-label': `${ABC[i]}′ ${j ? 'y' : 'x'}` });
+          inp.value = b.im[i][j]; inp.disabled = !(i === k && daPlOk(s, i));
+          inp.addEventListener('input', () => { const was = gate(); b.im[i][j] = inp.value; if (gate() !== was) { if (daK(s) !== k) { if (daK(s) > 2) { api.anim(); return; } s.preOk = false; s.animStart = null; } api.rerender(); api.update(); return; } paint(); api.update(); });
+          inp.addEventListener('focus', () => inp.select()); td.appendChild(inp); tr.appendChild(td); row2.push(inp); });
+        iIns.push(row2); const mk = h('td', { class: 'mark' }); marks.push(mk); tr.appendChild(mk);
+        t1.appendChild(tr);
+      });
+      box.appendChild(t1);
+      const msg = k > 2 ? '<span class="good">All three image points are right!</span>'
+        : !daXOk(s, k) ? `<b>Step 1:</b> How long is the <b>x</b> arrow from ${N} toward ${ABC[k]}? Right is +, left is −.`
+        : !daCntOk(s, k) ? `<b>Step 1:</b> How long is the <b>y</b> arrow to ${ABC[k]}? Up is +, down is −.`
+        : !b.spun[k] ? `<b>Step 2:</b> Your count is right! Click <b>Dilate ${ABC[k]}</b> to multiply the count by ${kfmt(s.k)}.`
+        : daAnimating(s) ? 'Watch the count arrows stretch…'
+        : `<b>Step 3:</b> ${ABC[k]}′ is where the stretched arrows end. Type its coordinates.`;
+      box.appendChild(h('div', { class: 'tnote' }, msg));
+      const paint = () => {
+        cIns.forEach((row, i) => row.forEach((inp, j) => { const v = pn(inp.value), ok = v === daCount(s, i)[j]; inp.classList.toggle('good', inp.value !== '' && ok); inp.classList.toggle('err', inp.value !== '' && !ok); }));
+        iIns.forEach((row, i) => { row.forEach((inp, j) => { const v = pn(inp.value), ok = Math.abs(v - daImg(s, i)[j]) < 1e-6; inp.classList.toggle('good', inp.value !== '' && ok); inp.classList.toggle('err', inp.value !== '' && !ok); });
+          marks[i].innerHTML = daImgOk(s, i) ? '<span class="good">✓</span>' : ''; });
+      };
+      paint();
     },
+    note: (s) => { const k = daK(s), b = daBy(s), N = o.cname; if (k > 2) return daAnimating(s) ? `Watch all of △ABC dilate from ${N}…` : '<span class="good">△A′B′C′ is complete!</span>'; if (!daXOk(s, k)) return `Type the value of the <b>x</b> arrow from ${N} toward ${ABC[k]}.`; if (!daCntOk(s, k)) return `Type the value of the <b>y</b> arrow to ${ABC[k]}.`; if (!b.spun[k]) return `Click Dilate ${ABC[k]}.`; if (daAnimating(s)) return `Watch the count arrows stretch from ${N}…`; return `Type the coordinates of ${ABC[k]}′.`; },
+    draw: (s) => {
+      const k = daK(s), b = daBy(s), C = s.C;
+      const f = s.preOk ? (s.animF == null ? 0 : s.animF) : 1, kk = 1 + (s.k - 1) * f;
+      const io = [0, 1, 2].map(i => daImgOk(s, i));
+      const sh = [s.cv == null ? { t: 'pt', p: C, label: o.cname, cls: 'line' } : { t: 'pt', p: C, cls: 'line', big: true }, { t: 'poly', pts: s.T, cls: 'pre', labels: ABC }];
+      if (io.every(Boolean)) {
+        if (daAnimating(s)) sh.push({ t: 'poly', pts: s.T.map(p => G.dil(p, kk, C)), cls: 'ghost', segCls: ['ghost', 'ghost', 'ghost'] });
+        else sh.push({ t: 'poly', pts: [0, 1, 2].map(i => daImg(s, i)), cls: 'img', labels: pr(ABC) });
+      }
+      if (k <= 2) {
+        const c = daCount(s, k), corner = [C[0] + c[0], C[1]];
+        if (!b.spun[k]) {
+          sh.push(...daArrows([C, corner], daXOk(s, k) ? 'pre' : 'aux'));
+          if (daXOk(s, k)) sh.push(...daArrows([corner, s.T[k]], daCntOk(s, k) ? 'pre' : 'aux'));
+        } else {
+          const path = [C, corner, s.T[k]];
+          sh.push(...daArrows(path.map(p => G.dil(p, kk, C)), f >= 1 ? 'img' : 'aux'));
+          sh.push(...daArrows(path, 'pre', { w: 2 }));
+        }
+      }
+      if (!io.every(Boolean) || daAnimating(s)) [0, 1, 2].forEach(i => { if (i !== s.cv && daPlOk(s, i)) sh.push({ t: 'pt', p: daImg(s, i), label: ABC[i] + '′', cls: io[i] ? 'img' : 'ghost', big: true }); });
+      return sh;
+    },
+    qs: o.qs,
+  };
+  if (o.ks && o.ks.length > 1) scr.controls = [{ t: 'buttons', key: 'k', label: o.klabel || 'Scale factor:', options: o.ks, on: (s) => { s.preOk = false; s.animStart = null; } }];
+  return scr;
+}
+const dilDone = (k, words) => ({ type: 'task', q: `Dilate A, B, and C ${words}. All three image points should be gold.`, check: (s) => daAllDone(s, k), hint: 'Type the x arrow, then the y arrow, click Dilate, then type the coordinates of the point where the stretched arrows end.' });
+
+// ---------------- find the center: draw lines through each point and its image ----------------
+const FC_PRE = [[3, 2], [5, 2], [3, 4]], FC_C = [1, 1], FC_IMG = FC_PRE.map(p => G.dil(p, 2, FC_C));
+
+window.ACTIVITY = {
+  id: 'dilations-v2', title: 'Dilations Discovery',
+  intro: '<p>In this activity you will discover the rule for a <b>dilation</b>, dilate from a point that is not the origin by counting from the center, find the center of a dilation, and find out what happens to lines.</p>',
+  summary: '<ul><li>A dilation needs a <b>center</b> and a <b>scale factor k</b>. If no center is given, the center is the origin.</li><li>D<sub>k</sub>: (x, y) → (kx, ky) &nbsp;(center at the origin)</li><li>k &gt; 1 makes the image larger; 0 &lt; k &lt; 1 makes it smaller. Image length = k × pre-image length.</li><li>Each image point is on the ray from the center through its pre-image point.</li><li>Center at another point P: count from P to the point, multiply the count by k, then count the new amount from P.</li><li>A line through the center maps onto <b>itself</b>. A line that does not pass through the center maps onto a <b>parallel</b> line. Centered at the origin, y = mx + b maps to y = mx + kb.</li></ul>',
+  screens: [
+    ...[
+      [2, '2', ['2x', '2y'], [[1, 2], [4, 1], [3, 4]], 'Look at your table: A(1, 2) → A′(2, 4). What happened to each number?', [
+        { type: 'mc', q: 'Turn on the rays. Each image point is on the ray from O through its…', choices: ['pre-image point', 'midpoint', 'neighbor', 'x-axis'], answer: 0, after: [1] },
+        { type: 'mc', q: 'Compare the lengths in the box under the table. A′B′ is ______ AB.', choices: ['twice as long as', 'half as long as', 'the same length as', '2 units longer than'], answer: 0, after: [1] },
+      ]],
+      [0.5, '½', ['0.5x', '0.5y'], [[2, 6], [8, 2], [6, 8]], 'Multiply each number by ½. You can type 0.5x, 1/2x, or x/2.', [
+        { type: 'mc', q: 'A scale factor <b>between 0 and 1</b> makes the image…', choices: ['larger', 'smaller', 'the same size'], answer: 1, after: [1] },
+      ]],
+      [3, '3', ['3x', '3y'], [[1, 1], [3, 1], [1, 2]], null, [
+        { type: 'mc', q: 'A scale factor <b>greater than 1</b> makes the image…', choices: ['larger', 'smaller', 'the same size'], answer: 0, after: [1] },
+        { type: 'mc', q: 'For any dilation centered at the origin, D<sub>k</sub>(x, y) = ?', choices: ['(kx, ky)', '(x + k, y + k)', '(x, ky)', '(k, k)'], answer: 0, after: [1] },
+      ]],
+    ].map(originScreen),
     {
-      title: 'Lengths, angles, and slopes',
-      text: '<p>Change k and drag the vertices. Compare the measurements and the slopes of the sides.</p>',
+      title: 'Lengths and slopes',
+      text: '<p>Move the slider to change k and drag the vertices of △ABC. Compare the side lengths and the slopes of the sides.</p>',
       state: { k: 2, pts: [[1, 1], [4, 1], [1, 3]] },
       controls: [{ t: 'slider', key: 'k', label: 'Scale factor k =', min: 0.25, max: 3, step: 0.25, fmt: kfmt }],
-      draw: (s) => [{ t: 'pt', p: [0, 0], label: 'O', cls: 'line' }, { t: 'poly', pts: s.pts, cls: 'pre', labels: ABC, drag: dragPts(s) }, { t: 'poly', pts: s.pts.map(p => G.dil(p, s.k)), cls: 'img', labels: pr(ABC) }],
-      info: (s) => { const im = s.pts.map(p => G.dil(p, s.k)); const sl = (a, b) => { const m = G.slope(a, b); return isFinite(m) ? r2(m) : 'undefined'; }; return measureHTML(s.pts, im) + `<br>Slope of BC = ${sl(s.pts[1], s.pts[2])} &nbsp; Slope of B′C′ = ${sl(im[1], im[2])}`; },
+      draw: (s) => [O_, { t: 'poly', pts: s.pts, cls: 'pre', labels: ABC, drag: dragPts(s) }, { t: 'poly', pts: s.pts.map(p => G.dil(p, s.k)), cls: 'img', labels: pr(ABC) }],
+      info: (s) => { const im = s.pts.map(p => G.dil(p, s.k)); const sl = (a, b) => { const m = G.slope(a, b); return isFinite(m) ? r2(m) : 'undefined'; }; const L = (a, b, n) => `${n} = ${r2(G.dist(a, b))}`; return `${L(s.pts[0], s.pts[1], 'AB')} &nbsp; ${L(im[0], im[1], 'A′B′')}<br>${L(s.pts[1], s.pts[2], 'BC')} &nbsp; ${L(im[1], im[2], 'B′C′')}<br>Slope of BC = ${sl(s.pts[1], s.pts[2])} &nbsp; Slope of B′C′ = ${sl(im[1], im[2])}`; },
       qs: [
-        { type: 'mc', q: 'A′B′ ÷ AB equals…', choices: ['1', 'k', 'k²', '2'], answer: 1 },
-        YN('Are the angle measures the same?', true),
+        { type: 'mc', q: 'A′B′ ÷ AB equals…', choices: ['1', 'k', 'k²', 'k + 1'], answer: 1 },
         { type: 'mc', q: 'BC and B′C′ have the same slope, so they are…', choices: ['perpendicular', 'parallel', 'the same length', 'congruent'], answer: 1 },
       ],
     },
-    {
-      title: 'Center at another point',
-      text: '<p>The center of dilation is <b>P(−3, −2)</b> and k = 2. Turn on the rays. To dilate: count from P to the point, multiply the count by k, then count that much from P.</p>',
-      state: { k: 2, pts: [[-1, -1], [1, -1], [-1, 2]], rays: true },
-      controls: [{ t: 'slider', key: 'k', label: 'Scale factor k =', min: 0.5, max: 3, step: 0.5, fmt: kfmt }, { t: 'toggle', key: 'rays', text: 'Show rays from P' }],
-      draw: (s) => { const P = [-3, -2]; const im = s.pts.map(p => G.dil(p, s.k, P)); const sh = [{ t: 'pt', p: P, label: 'P', cls: 'line' }]; if (s.rays) s.pts.forEach(p => { if (!G.same(p, P)) sh.push({ t: 'ray', a: P, b: p, cls: 'aux', w: 1 }); }); sh.push({ t: 'poly', pts: s.pts, cls: 'pre', labels: ['J', 'K', 'L'], drag: dragPts(s) }, { t: 'poly', pts: im, cls: 'img', labels: ['J′', 'K′', 'L′'] }); return sh; },
-      info: (s) => coordTable(['J', 'K', 'L'], s.pts, s.pts.map(p => G.dil(p, s.k, [-3, -2]))),
+    dilArrowScreen({
+      title: 'Center at another point', center: [-5, -4], cname: 'P', tri: [[-3, -2], [-1, -2], [-3, 2]], k0: 2,
+      ks: [[2, 'k = 2'], [0.5, 'k = ½']],
+      text: '<p>Now the center of dilation is <b>P(−5, −4)</b>. Dilate △ABC by a <b>scale factor of 2</b> from P one point at a time:</p><p><b>1.</b> A dashed arrow shows the <b>x count</b> from P. Type its value. Then a second arrow shows the <b>y count</b>. Type its value.<br><b>2.</b> Click <b>Dilate</b> to watch the count arrows stretch to k times as long.<br><b>3.</b> The image point appears where the stretched arrows end. Type its coordinates.</p>',
       qs: [
-        { type: 'coord', q: 'From P(−3, −2) to J(−1, −1), the count is…', answer: [2, 1] },
-        { type: 'click', q: 'With k = 2 the count doubles. Click where J′ goes (without moving J).', label: 'J′', answer: [1, 0], hint: 'Double (2, 1) to get (4, 2), then count (4, 2) from P.' },
-        { type: 'mc', q: 'Does the rule (2x, 2y) work when the center is not the origin?', choices: ['Yes', 'No'], answer: 1 },
+        dilDone(2, 'by a scale factor of 2 from P'),
+        { type: 'mc', q: 'The count from P to A was (2, 2). After the dilation by 2, the count arrows showed…', choices: ['(4, 4)', '(2, 2)', '(−1, 0)', '(4, 2)'], answer: 0, after: [0] },
+        { type: 'mc', q: 'To find A′, you then…', choices: ['use (4, 4) as the coordinates of A′', 'count (4, 4) from P', 'count (4, 4) from the origin', 'count (4, 4) from A'], answer: 1, after: [1] },
+        { type: 'mc', q: 'Does the rule (2x, 2y) work by itself when the center is not the origin?', choices: ['Yes', 'No, you have to count from the center first'], answer: 1, after: [2] },
+        Object.assign(dilDone(0.5, 'by a scale factor of ½ from P'), { q: 'Now click <b>k = ½</b> and dilate A, B, and C by ½ from P. All three image points should be gold.', after: [3] }),
       ],
-    },
+    }),
+    dilArrowScreen({
+      title: 'Center at a vertex', center: [1, 1], cname: 'A', cv: 0, tri: [[1, 1], [4, 2], [2, 4]], k0: 2, range: [-4, 10, -4, 10],
+      ks: [[2, 'k = 2'], [3, 'k = 3']],
+      text: '<p>On the Regents, the center of dilation is often a <b>vertex</b> of the figure. Dilate △ABC by a <b>scale factor of 2 centered at vertex A</b>. A is the center, so it does not move: A′ = A. Do B and C the same way as before:</p><p><b>1.</b> Type the <b>x count</b> and the <b>y count</b> from A.<br><b>2.</b> Click <b>Dilate</b> to watch the count arrows stretch.<br><b>3.</b> The image point appears where the stretched arrows end. Type its coordinates.</p>',
+      qs: [
+        dilDone(2, 'by a scale factor of 2 centered at A'),
+        { type: 'mc', q: 'Where is A′?', choices: ['At the origin', 'In the same place as A', 'On the x-axis', 'It depends on k'], answer: 1, after: [0] },
+        { type: 'mc', q: 'Side AB goes through the center A. Where is A′B′?', choices: ['On the same line as AB', 'On a line parallel to AB', 'On a line perpendicular to AB'], answer: 0, after: [1] },
+        { type: 'mc', q: 'Side BC does <b>not</b> go through the center A. How is B′C′ related to BC?', choices: ['B′C′ is on the same line as BC', 'B′C′ is parallel to BC', 'B′C′ is perpendicular to BC'], answer: 1, after: [2] },
+        Object.assign(dilDone(3, 'by a scale factor of 3 centered at A'), { q: 'Now click <b>k = 3</b> and dilate B and C by 3 centered at A. Both image points should be gold.', after: [3] }),
+      ],
+    }),
     {
       title: 'Find the center and scale factor',
-      text: '<p>△A′B′C′ is the image of △ABC after a dilation. Turn on the lines through each point and its image. Where do they meet?</p>',
-      state: { lines: false },
-      controls: [{ t: 'toggle', key: 'lines', text: 'Draw lines through A and A′, B and B′, C and C′' }],
-      draw: (s) => { const pre = [[3, 2], [5, 2], [3, 4]], C = [2, 1], im = pre.map(p => G.dil(p, 2, C)); const sh = []; if (s.lines) pre.forEach((p, i) => sh.push({ t: 'line', a: p, b: im[i], cls: 'aux', w: 1 })); sh.push({ t: 'poly', pts: pre, cls: 'pre', labels: ABC }, { t: 'poly', pts: im, cls: 'img', labels: pr(ABC) }); return sh; },
+      text: '<p>△A′B′C′ is the image of △ABC after a dilation. <b>Draw a line through A and A′:</b> press on A and drag to A′. The ends snap to the grid, and your segment becomes a whole line. Do the same for B and B′, and C and C′. Where do the lines meet?</p>',
       range: [-4, 10, -4, 10],
+      state: { drawn: [], msg: '', bad: null, rubber: null },
+      controls: [{ t: 'button', text: 'Clear lines', on: (s) => { s.drawn = []; s.msg = ''; s.bad = null; } }],
+      onSegment: (s, a, b) => {
+        const hitAt = (p) => { let h = null; FC_PRE.forEach((q, i) => { if (G.same(q, p)) h = { k: 'pre', i }; }); FC_IMG.forEach((q, i) => { if (G.same(q, p)) h = { k: 'img', i }; }); return h; };
+        if (G.same(a, b)) { s.msg = 'Press on a vertex and drag to its matching vertex.'; return; }
+        const h1 = hitAt(a), h2 = hitAt(b);
+        if (!h1 || !h2) { s.msg = 'Start and end your segment on a vertex.'; s.bad = [a, b]; return; }
+        if (h1.k === h2.k) { s.msg = 'Connect a point to its <b>image</b> (A to A′).'; s.bad = [a, b]; return; }
+        const pre = h1.k === 'pre' ? h1 : h2, img = h1.k === 'pre' ? h2 : h1;
+        if (pre.i !== img.i) { s.msg = `${ABC[pre.i]} goes with ${ABC[pre.i]}′, not ${ABC[img.i]}′. Try again.`; s.bad = [a, b]; return; }
+        if (!s.drawn.includes(pre.i)) s.drawn.push(pre.i); s.msg = ''; s.bad = null;
+      },
+      note: (s) => (s.msg ? `<span class="bad">${s.msg}</span> ` : '') + (s.drawn.length < 3 ? 'Press on a vertex and drag to its image to draw a line.' : 'All three lines drawn!'),
+      draw: (s) => {
+        const sh = [];
+        s.drawn.forEach(i => sh.push({ t: 'line', a: FC_PRE[i], b: FC_IMG[i], cls: 'aux', w: 1.5 }));
+        sh.push({ t: 'poly', pts: FC_PRE, cls: 'pre', labels: ABC }, { t: 'poly', pts: FC_IMG, cls: 'img', labels: pr(ABC) });
+        if (s.bad && !s.rubber) sh.push({ t: 'seg', a: s.bad[0], b: s.bad[1], cls: 'bad', dash: true, w: 2 });
+        if (s.rubber) { sh.push({ t: 'seg', a: s.rubber[0], b: s.rubber[1], cls: 'click', w: 2.5 }); sh.push({ t: 'pt', p: s.rubber[0], cls: 'click' }); sh.push({ t: 'pt', p: s.rubber[1], cls: 'click' }); }
+        return sh;
+      },
       qs: [
-        { type: 'coord', q: 'Center of dilation:', answer: [2, 1] },
-        { type: 'num', q: 'Scale factor k =', answer: 2, hint: 'Compare A′B′ with AB.' },
-        YN('Is △A′B′C′ congruent to △ABC?', false),
+        { type: 'task', q: 'Draw all three lines: through A and A′, B and B′, and C and C′.', check: (s) => s.drawn.length === 3, hint: 'Press on A and drag to A′. Then do B and C.' },
+        { type: 'coord', q: 'The lines all meet at the center of dilation. Center:', answer: FC_C, after: [0] },
+        { type: 'num', q: 'Scale factor k =', answer: 2, hint: 'Compare A′B′ with AB, or compare the count from the center to A′ with the count to A.', after: [1] },
       ],
     },
     {
       title: 'Dilating a line',
-      text: '<p>Drag the two purple points to make a line. Drag the center P. Change k. Watch the image line.</p>',
+      text: '<p>Drag the two purple points to make a line. Drag the center P. Change k. Watch the gold image line.</p>',
       state: { a: [-4, -2], b: [2, 4], c: [3, -3], k: 2 },
       controls: [{ t: 'slider', key: 'k', label: 'Scale factor k =', min: 0.5, max: 3, step: 0.5, fmt: kfmt }],
       draw: (s) => { const a1 = G.dil(s.a, s.k, s.c), b1 = G.dil(s.b, s.k, s.c); const sh = []; if (!G.same(s.a, s.b)) { sh.push({ t: 'line', a: s.a, b: s.b, cls: 'pre', dash: false, w: 2.5 }); sh.push({ t: 'line', a: a1, b: b1, cls: 'img', w: 2.5 }); } sh.push({ t: 'pt', p: s.a, cls: 'pre', drag: (p) => { s.a = p; } }, { t: 'pt', p: s.b, cls: 'pre', drag: (p) => { s.b = p; } }, { t: 'pt', p: s.c, label: 'P (center)', cls: 'line', drag: (p) => { s.c = p; } }); return sh; },
       info: (s) => { if (G.same(s.a, s.b)) return ''; const a1 = G.dil(s.a, s.k, s.c), b1 = G.dil(s.b, s.k, s.c); return `Pre-image line: <span class="pre">${lineEq(s.a, s.b)}</span><br>Image line: <span class="img">${lineEq(a1, b1)}</span>`; },
       qs: [
-        { type: 'task', q: 'Drag P onto the purple line.', check: (s) => !G.same(s.a, s.b) && Math.abs((s.b[0] - s.a[0]) * (s.c[1] - s.a[1]) - (s.b[1] - s.a[1]) * (s.c[0] - s.a[0])) < 1e-9, solve: (s) => { s.c = [0, 2]; } },
-        { type: 'mc', q: 'When the center is <b>on</b> the line, the image is…', choices: ['the same line', 'a parallel line', 'a perpendicular line', 'a point'], answer: 0 },
-        { type: 'mc', q: 'Now drag P off the line. When the center is <b>not</b> on the line, the image is…', choices: ['the same line', 'a parallel line', 'a perpendicular line', 'a point'], answer: 1 },
-        { type: 'mc', q: 'The line y = x + 2 is dilated by k = 2 centered at the origin. The image is…', choices: ['y = x + 2', 'y = 2x + 2', 'y = x + 4', 'y = 2x + 4'], answer: 2, hint: 'Dilate two points on the line, like (0, 2) and (1, 3).' },
-      ],
-    },
-    {
-      title: 'What is preserved?',
-      text: '<p>Change k and drag the vertices. Compare the measurements.</p>',
-      state: { k: 2, pts: [[1, 1], [4, 1], [2, 3]] },
-      controls: [{ t: 'slider', key: 'k', label: 'Scale factor k =', min: 0.25, max: 3, step: 0.25, fmt: kfmt }],
-      draw: (s) => [{ t: 'pt', p: [0, 0], label: 'O', cls: 'line' }, { t: 'poly', pts: s.pts, cls: 'pre', labels: ABC, drag: dragPts(s) }, { t: 'poly', pts: s.pts.map(p => G.dil(p, s.k)), cls: 'img', labels: pr(ABC) }],
-      info: (s) => measureHTML(s.pts, s.pts.map(p => G.dil(p, s.k))),
-      qs: [
-        ...presQs({ dist: false, ang: true, orient: true, cong: false }).map((q, i) => i === 0 ? Object.assign(q, { q: 'Is <b>distance</b> preserved? (Think about k ≠ 1.)' }) : i === 4 ? Object.assign(q, { q: 'Is the image <b>congruent</b> to the pre-image? (Think about k ≠ 1.)' }) : q),
-        { type: 'mc', q: 'A dilation is not a rigid motion because it does not preserve…', choices: ['angle measure', 'distance', 'orientation', 'parallel lines'], answer: 1 },
+        { type: 'task', q: 'Drag P onto the purple line.', check: (s) => !G.same(s.a, s.b) && Math.abs((s.b[0] - s.a[0]) * (s.c[1] - s.a[1]) - (s.b[1] - s.a[1]) * (s.c[0] - s.a[0])) < 1e-9, hint: 'Try P(0, 2).' },
+        { type: 'mc', q: 'When the center is <b>on</b> the line, the image is…', choices: ['the same line', 'a parallel line', 'a perpendicular line', 'a point'], answer: 0, after: [0] },
+        { type: 'mc', q: 'Now drag P off the line. When the center is <b>not</b> on the line, the image is…', choices: ['the same line', 'a parallel line', 'a perpendicular line', 'a point'], answer: 1, after: [1] },
+        { type: 'mc', q: 'The line y = x + 2 is dilated by k = 2 centered at the origin. The image is…', choices: ['y = x + 2', 'y = 2x + 2', 'y = x + 4', 'y = 2x + 4'], answer: 2, hint: 'Dilate two points on the line, like (0, 2) and (1, 3).', after: [2] },
+        { type: 'mc', q: 'Drag P to the origin. When the center is the origin, the line y = mx + b is dilated by k. The image is…', choices: ['y = mx + kb', 'y = kmx + b', 'y = kmx + kb', 'y = mx + b'], answer: 0, hint: 'Compare the pre-image and image equations in the box. Which number changed?', after: [3] },
       ],
     },
   ],
 };
 </script>
+
 <script>document.getElementById('title2').textContent=ACTIVITY.title;if(ACTIVITY.mid)document.getElementById('legendmid').innerHTML='<span class="sw" style="background:#1b7f79"></span>'+ACTIVITY.mid;</script>
 </body>
 </html>
