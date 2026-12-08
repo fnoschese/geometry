@@ -135,11 +135,20 @@ window.G = G;
 
 // ---------------- expression parsing (for rules) ----------------
 function exprFn(str) {
+  // Small safe parser (no eval / new Function, so it works where scripts are locked down)
   if (str == null) return null;
-  let s = String(str).toLowerCase().replace(/[−–—]/g, '-').replace(/½/g, '(1/2)').replace(/\s+/g, '').replace(/×|·/g, '*');
+  let s = String(str).toLowerCase().replace(/[−–—]/g, '-').replace(/½/g, '(1/2)').replace(/\s+/g, '')
+    .replace(/[×·•∙*]/g, '*').replace(/÷/g, '/').replace(/(\d),(\d)/g, '$1.$2');
   if (!s || /[^0-9xy+\-*/().]/.test(s)) return null;
-  s = s.replace(/(\d|\))(?=[xy(])/g, '$1*').replace(/([xy])(?=[\d(xy])/g, '$1*');
-  try { const f = new Function('x', 'y', `return (${s});`); f(1, 2); return f; } catch (e) { return null; }
+  const t = s.match(/\d*\.?\d+|[xy+\-*/()]/g); if (!t || t.join('') !== s) return null;
+  let i = 0;
+  const peek = () => t[i];
+  const startsFactor = (c) => c != null && (/^[\d.]/.test(c) || c === 'x' || c === 'y' || c === '(');
+  function expr() { let n = term(); while (peek() === '+' || peek() === '-') { const op = t[i++]; const r = term(); const l = n; n = op === '+' ? (x, y) => l(x, y) + r(x, y) : (x, y) => l(x, y) - r(x, y); } return n; }
+  function term() { let n = unary(); for (;;) { const c = peek(); if (c === '*' || c === '/') { i++; const r = unary(), l = n; n = c === '*' ? (x, y) => l(x, y) * r(x, y) : (x, y) => l(x, y) / r(x, y); } else if (startsFactor(c)) { const r = atom(), l = n; n = (x, y) => l(x, y) * r(x, y); } else return n; } }
+  function unary() { if (peek() === '-') { i++; const a = unary(); return (x, y) => -a(x, y); } if (peek() === '+') { i++; return unary(); } return atom(); }
+  function atom() { const c = t[i++]; if (c == null) throw 0; if (c === 'x') return (x) => x; if (c === 'y') return (x, y) => y; if (c === '(') { const e = expr(); if (t[i++] !== ')') throw 0; return e; } if (/^[\d.]/.test(c)) { const v = parseFloat(c); return () => v; } throw 0; }
+  try { const f = expr(); if (i !== t.length) return null; if (!isFinite(f(1, 2))) return null; return f; } catch (e) { return null; }
 }
 const TESTPTS = [[1, 2], [-3, 5], [4, -7], [0.5, 3], [-2, -6]];
 function sameExpr(a, b) {
