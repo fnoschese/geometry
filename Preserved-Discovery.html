@@ -50,7 +50,8 @@ input[type=range]{width:min(260px,60vw);accent-color:var(--purple)}
 .inrow{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .inrow input{font-size:17px;padding:5px 6px;border:1.5px solid #aaa;border-radius:6px;text-align:center}
 .check{background:var(--purple);color:#fff;border:0;border-radius:8px;padding:7px 14px;font-size:15px;cursor:pointer}
-.check.ok{background:var(--good);opacity:1;cursor:default}.check.no{background:var(--bad)}
+.check:disabled{opacity:.5;cursor:default}
+.mark{font-size:26px;font-weight:800;margin-left:6px;line-height:1}
 .fb{margin-top:5px;font-size:15px}
 .good{color:var(--good);font-weight:700}.bad{color:var(--bad);font-weight:700}.hint{color:#6d4c00}
 .muted{color:var(--muted)}
@@ -376,6 +377,7 @@ const DEFAULT_HINTS = {
   task: 'Try each option and watch the grid.',
   check: 'Try each option and watch the grid. Then click Check.',
 };
+const sigOf = (q) => (q.sig ? q.sig(S) : JSON.stringify([S.f1, S.f2, S.m1, S.m2]));
 function hintFor(q) { return q.hint || DEFAULT_HINTS[q.type] || 'Look carefully at the grid.'; }
 function record(q, ok, val) {
   const st = store.q[q.key] || (store.q[q.key] = { tries: 0 });
@@ -393,8 +395,9 @@ function renderQs() {
     const fb = h('div', { class: 'fb' });
     const showFb = () => {
       const s2 = store.q[q.key] || {};
-      if (s2.ok) { fb.innerHTML = q.type === 'check' ? '' : '<span class="good">✓ ' + (q.yes || 'Correct!') + '</span>'; return; }
-      fb.innerHTML = s2.tries ? '<span class="bad">Not yet. Try again.</span> ' : '';
+      if (s2.ok && q.type !== 'check') { fb.innerHTML = '<span class="good">✓ ' + (q.yes || 'Correct!') + '</span>'; return; }
+      if (s2.ok) { fb.innerHTML = ''; return; }
+      fb.innerHTML = (s2.tries && q.type !== 'check') ? '<span class="bad">Not yet. Try again.</span> ' : '';
       const hintSpan = h('span', { class: 'hint' });
       const b = h('button', { class: 'link' }, 'Show hint');
       b.addEventListener('click', () => { s2.hint = true; store.q[q.key] = Object.assign(store.q[q.key] || { tries: 0 }, { hint: true }); save(); b.remove(); hintSpan.innerHTML = 'Hint: ' + hintFor(q); });
@@ -431,9 +434,18 @@ function renderQs() {
       div.appendChild(row);
     } else if (q.type === 'check') {
       const row = h('div', { class: 'inrow' });
-      const b = h('button', { class: 'check' + (st.ok ? ' ok' : st.tries ? ' no' : '') }, st.ok ? '✓ Correct' : 'Check');
-      if (st.ok) b.disabled = true; else b.addEventListener('click', () => submit(1));
-      row.appendChild(b); div.appendChild(row);
+      const sig = sigOf(q);
+      const b = h('button', { class: 'check' }, 'Test');
+      if (S && S.busy) b.disabled = true;
+      b.addEventListener('click', () => {
+        if (S.busy) return;
+        const ok = checkQ(q); const st2 = record(q, ok, sig); st2.last = ok; st2.lastSig = sig; if (ok && !st2.win) st2.win = sig; save();
+        const done = () => { S.busy = false; refreshNav(); renderQs(); renderSVG(); };
+        if (q.onTest) { S.busy = true; renderQs(); q.onTest(S, ok, done); } else done();
+      });
+      row.appendChild(b);
+      if (st.lastSig === sig && !(S && S.busy)) row.appendChild(h('span', { class: 'mark ' + (st.last ? 'good' : 'bad') }, st.last ? '✓' : '✗'));
+      div.appendChild(row);
     } else if (q.type === 'task') {
       const ok = checkQ(q);
       if (ok && !st.ok) { record(q, true, 1); }
@@ -569,7 +581,7 @@ function update(rebuildControls) {
   // tasks auto-check
   let changed = false;
   for (const q of qList()) if (q.type === 'task' && !(store.q[q.key] && store.q[q.key].ok) && checkQ(q)) { record(q, true, 1); changed = true; }
-  if (changed || qList().some(q => q.type === 'task')) renderQs();
+  if (changed || qList().some(q => q.type === 'task' || q.type === 'check')) renderQs();
   refreshNav();
 }
 
@@ -751,6 +763,11 @@ const RLBL = { 'x-axis': 'x-axis', 'y-axis': 'y-axis', 'y=x': 'y = x', 'y=-x': '
 
 // map-one-figure screen (moved from Mapping Discovery)
 const NB = (t) => `<span style="white-space:nowrap">${t}</span>`;
+const TW = { none: (p, t) => p, rx: (p, t) => [p[0], p[1] * (1 - 2 * t)], ry: (p, t) => [p[0] * (1 - 2 * t), p[1]], R90: (p, t) => G.rot(p, 90 * t), R180: (p, t) => G.rot(p, 180 * t), Td5: (p, t) => G.T(p, 0, -5 * t), Tl5: (p, t) => G.T(p, -5 * t, 0), Tu2: (p, t) => G.T(p, 0, 2 * t) };
+const sig6 = (s) => s.m1 + '|' + s.m2;
+const maps6 = (s) => s.m1 !== 'none' && s.m2 !== 'none' && G.samePoly(ABCm.map(SEQ[s.m1].f).map(SEQ[s.m2].f), DEF);
+const STEP_MS = 1100;
+function anim6(s, ok, done) { s.anim = { t0: performance.now(), m1: s.m1, m2: s.m2 }; const f = () => { window.__T.renderSVG(); if (performance.now() - s.anim.t0 < 2 * STEP_MS + 250) requestAnimationFrame(f); else { s.anim = null; s.shown = sig6(s); done(); } }; requestAnimationFrame(f); }
 const SEQ = {
   none: { n: '—', s: '', f: (p) => p }, rx: { n: 'reflect over the x-axis', s: 'r<sub>x-axis</sub>', f: (p) => G.refl(p, 'x-axis') }, ry: { n: 'reflect over the y-axis', s: 'r<sub>y-axis</sub>', f: (p) => G.refl(p, 'y-axis') },
   R90: { n: 'rotate 90° counterclockwise', s: 'R<sub>90°</sub>', f: (p) => G.rot(p, 90) }, R180: { n: 'rotate 180°', s: 'R<sub>180°</sub>', f: (p) => G.rot(p, 180) },
@@ -830,13 +847,13 @@ window.ACTIVITY = {
       gate: { code: 'SCALE',
         html: '<ol><li>Were your group’s <b>reflection</b> and <b>dilation</b> predictions right? Fill in those rows of your table.</li><li>Is the image of a reflection <b>congruent</b> to the pre-image? Be ready to argue.</li><li>What does a dilation keep? What does it change?</li><li>Wait for the class discussion. The code to keep going will be on the board.</li></ol>',
         wait: '<b>Done early?</b> On your desk, draw a figure and an image where <b>distance is preserved but orientation is not</b>. Then draw one where <b>angle measure is preserved but distance is not</b>. Which transformation did you use each time?' },
-      text: '<p>Choose a <b>first</b> and a <b>second</b> transformation. The teal figure is the image after the first step. The gold figure is the final image. R<sub>90°</sub> and D<sub>2</sub> are about the origin O.</p><p>When you think your sequence works, click <b>Check</b>.</p>',
+      text: '<p>Choose a <b>first</b> and a <b>second</b> transformation. The teal figure is the image after the first step. The gold figure is the final image. R<sub>90°</sub> and D<sub>2</sub> are about the origin O.</p><p>Each answer must be a sequence of <b>two</b> transformations. When you think your sequence works, click <b>Test</b>. You can test as many sequences as you like.</p>',
       state: { pts: Q0, f1: 'N', f2: 'N' },
       controls: [{ t: 'buttons', key: 'f1', label: 'First:', options: XOPT }, { t: 'buttons', key: 'f2', label: 'Then:', options: XOPT }],
       draw: (s) => { const ks = [s.f1, s.f2].filter(k => k !== 'N'); const sh = [O_, OT, { t: 'poly', pts: s.pts, cls: 'pre', labels: ABCD }]; if (!ks.length) return sh; const m = s.pts.map(XF[ks[0]]); if (ks.length === 1) { sh.push(quadImg(m)); return sh; } sh.push({ t: 'poly', pts: m, cls: 'mid', labels: pr(ABCD) }, quadImg(m.map(XF[ks[1]]), '″')); return sh; },
       info: seqNote,
       qs: [
-        { type: 'check', q: 'Build a sequence where the final image is <b>congruent</b> to ABCD, but its <b>orientation is reversed</b>.', check: (s) => cnt(s, 'D') === 0 && cnt(s, 'Y') === 1, hint: 'Which transformation reverses orientation? Which one changes the size? Use “—” if you only need one step.' },
+        { type: 'check', q: 'Build a sequence of <b>two</b> transformations where the final image is <b>congruent</b> to ABCD, but its <b>orientation is reversed</b>.', check: (s) => both(s) && cnt(s, 'D') === 0 && cnt(s, 'Y') === 1, hint: 'Which transformation reverses orientation? Which one changes the size?' },
         { type: 'check', q: 'Build a sequence of <b>two</b> transformations where the final image is <b>similar but not congruent</b>, with the <b>same orientation</b> as ABCD.', check: (s) => both(s) && cnt(s, 'D') >= 1 && cnt(s, 'Y') % 2 === 0, hint: 'You need one transformation that changes the size. Stay away from the reflection.', after: [0] },
         { type: 'check', q: 'Build a sequence of <b>two rigid motions</b> where the final image has the <b>same orientation</b> as ABCD.', check: (s) => both(s) && cnt(s, 'D') === 0 && cnt(s, 'Y') % 2 === 0, hint: 'Leave out the dilation. Then use translations and rotations… or try reflecting twice!', after: [1] },
         { type: 'mc', q: 'A sequence made of <b>only rigid motions</b> always gives a final image that is…', choices: ['congruent to the pre-image', 'similar but not congruent', 'a different size', 'reversed in orientation'], answer: 0, after: [2] },
@@ -846,14 +863,26 @@ window.ACTIVITY = {
     },
     {
       title: 'Map one figure onto another', showMid: true, group: true,
-      text: `<p>△ABC and △DEF are congruent. Build a sequence of two rigid motions that maps △ABC exactly onto △DEF (A onto D, B onto E, C onto F).</p><p>A sequence can be written in <b>composition notation</b>, read <b>right to left</b>: in ${NB('T<sub>0, −5</sub> ∘ R<sub>90°</sub> (△ABC)')}, do R<sub>90°</sub> first, then T<sub>0, −5</sub>. Watch the notation update as you choose.</p><p>Then compare with your group. Did everyone use the same sequence?</p>`,
-      state: { m1: 'none', m2: 'none', found: {} },
+      text: `<p>△ABC and △DEF are congruent. Build a sequence of two rigid motions that maps △ABC exactly onto △DEF (A onto D, B onto E, C onto F).</p><p>A sequence can be written in <b>composition notation</b>, read <b>right to left</b>: in ${NB('T<sub>0, −5</sub> ∘ R<sub>90°</sub> (△ABC)')}, do R<sub>90°</sub> first, then T<sub>0, −5</sub>. Watch the notation update as you choose.</p><p>Choose <b>two</b> moves, then click <b>Test</b> to watch △ABC move. Does it land exactly on △DEF?</p>`,
+      state: { m1: 'none', m2: 'none', anim: null, shown: null },
       controls: [{ t: 'buttons', key: 'm1', label: 'First:', options: SEQK }, { t: 'buttons', key: 'm2', label: 'Then:', options: SEQK }],
-      draw: (s) => { const mid = ABCm.map(SEQ[s.m1].f), fin = mid.map(SEQ[s.m2].f); if (G.samePoly(fin, DEF)) s.found[s.m1 + '|' + s.m2] = 1; const sh = [{ t: 'poly', pts: DEF, cls: 'target', dash: true, labels: ['D', 'E', 'F'] }, { t: 'poly', pts: ABCm, cls: 'pre', labels: ['A', 'B', 'C'] }]; if (s.m1 !== 'none') sh.push({ t: 'poly', pts: mid, cls: 'mid', dash: true }); sh.push({ t: 'poly', pts: fin, cls: 'img', labels: pr2(['A', 'B', 'C']) }); return sh; },
+      draw: (s) => {
+        const sh = [{ t: 'poly', pts: DEF, cls: 'target', dash: true, labels: ['D', 'E', 'F'] }, { t: 'poly', pts: ABCm, cls: 'pre', labels: ['A', 'B', 'C'] }];
+        if (s.anim) {
+          const e = performance.now() - s.anim.t0, t1 = Math.min(1, e / STEP_MS), t2 = Math.max(0, Math.min(1, (e - STEP_MS) / STEP_MS));
+          const ease = (t) => t * t * (3 - 2 * t);
+          const mid = ABCm.map(SEQ[s.anim.m1].f);
+          if (t2 <= 0) sh.push({ t: 'poly', pts: ABCm.map(p => TW[s.anim.m1](p, ease(t1))), cls: 'img' });
+          else { sh.push({ t: 'poly', pts: mid, cls: 'mid', dash: true }); sh.push({ t: 'poly', pts: mid.map(p => TW[s.anim.m2](p, ease(t2))), cls: 'img' }); }
+          return sh;
+        }
+        if (s.shown === sig6(s)) { const mid = ABCm.map(SEQ[s.m1].f), fin = mid.map(SEQ[s.m2].f); sh.push({ t: 'poly', pts: mid, cls: 'mid', dash: true }); sh.push({ t: 'poly', pts: fin, cls: 'img', labels: pr2(['A', 'B', 'C']) }); }
+        return sh;
+      },
       info: (s) => `In composition notation: <b>${comp(s.m1, s.m2)}</b>` + (s.m1 !== 'none' && s.m2 !== 'none' ? ` &nbsp;<span class="muted">(read right to left: ${SEQ[s.m1].s} happens first)</span>` : ''),
       qs: [
-        { type: 'task', q: 'Find a sequence that maps △ABC onto △DEF.', check: (s) => G.samePoly(ABCm.map(SEQ[s.m1].f).map(SEQ[s.m2].f), DEF), hint: 'Is △DEF flipped? Which way? Then how far does it need to move?' },
-        { type: 'task', q: 'Now find a <b>different</b> sequence that also maps △ABC onto △DEF.', check: (s) => Object.keys(s.found || {}).length >= 2, hint: 'Keep the same two moves. What happens if you switch which one goes first?', after: [0] },
+        { type: 'check', q: 'Find a sequence of two rigid motions that maps △ABC onto △DEF.', check: maps6, sig: sig6, onTest: anim6, hint: 'Is △DEF flipped? Which way? Then how far does it need to move?' },
+        { type: 'check', q: 'Now find a <b>different</b> sequence that also maps △ABC onto △DEF.', check: (s) => maps6(s) && sig6(s) !== ((window.__T.store.q['5:0'] || {}).win), sig: sig6, onTest: anim6, hint: 'Keep the same two moves. What happens if you switch which one goes first?', after: [0] },
         { type: 'mc', q: 'Which shows <b>reflect over the y-axis first, then translate 5 units down</b> in composition notation?', choices: [NB('r<sub>x-axis</sub> ∘ T<sub>0, −5</sub> (△ABC)'), NB('T<sub>0, −5</sub> ∘ r<sub>y-axis</sub> (△ABC)'), NB('T<sub>−5, 0</sub> ∘ r<sub>y-axis</sub> (△ABC)'), NB('T<sub>0, −5</sub> ∘ r<sub>x-axis</sub> (△ABC)')], answer: 1, after: [1], hint: 'Composition notation is read right to left. The move written closest to (△ABC) happens first.' },
         { type: 'mc', q: `In ${NB('r<sub>x-axis</sub> ∘ T<sub>−5, 0</sub> (△ABC)')}, which transformation happens <b>first</b>?`, choices: ['the translation 5 units left', 'the reflection over the x-axis'], answer: 0, after: [2], hint: 'Read right to left. The move written closest to (△ABC) happens first.' },
         { type: 'mc', q: 'Why does your sequence show that △ABC ≅ △DEF?', choices: ['The sequence uses only rigid motions, which preserve distance and angle measure.', 'Both triangles are right triangles.', 'The triangles are in different quadrants.', 'A reflection changes the orientation.'], answer: 0, after: [3] },
