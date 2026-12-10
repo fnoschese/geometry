@@ -50,6 +50,7 @@ input[type=range]{width:min(260px,60vw);accent-color:var(--purple)}
 .inrow{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .inrow input{font-size:17px;padding:5px 6px;border:1.5px solid #aaa;border-radius:6px;text-align:center}
 .check{background:var(--purple);color:#fff;border:0;border-radius:8px;padding:7px 14px;font-size:15px;cursor:pointer}
+.check.ok{background:var(--good);opacity:1;cursor:default}.check.no{background:var(--bad)}
 .fb{margin-top:5px;font-size:15px}
 .good{color:var(--good);font-weight:700}.bad{color:var(--bad);font-weight:700}.hint{color:#6d4c00}
 .muted{color:var(--muted)}
@@ -352,7 +353,7 @@ function checkQ(q, val) {
     case 'num': return Math.abs(parseNum(val) - a) < (q.tol || 1e-6);
     case 'coord': case 'click': return val && Math.abs(parseNum(val[0]) - a[0]) < 1e-6 && Math.abs(parseNum(val[1]) - a[1]) < 1e-6;
     case 'rule': return val && sameExpr(val[0], a[0]) && sameExpr(val[1], a[1]);
-    case 'task': return !!q.check(S);
+    case 'task': case 'check': return !!q.check(S);
   }
   return false;
 }
@@ -373,6 +374,7 @@ const DEFAULT_HINTS = {
   click: 'Count on the grid from a point you know.',
   rule: 'Pick a point from the table. What did you do to its x and y to get the image point? Use x and y in your answer, like (x + 2, −y).',
   task: 'Try each option and watch the grid.',
+  check: 'Try each option and watch the grid. Then click Check.',
 };
 function hintFor(q) { return q.hint || DEFAULT_HINTS[q.type] || 'Look carefully at the grid.'; }
 function record(q, ok, val) {
@@ -391,7 +393,7 @@ function renderQs() {
     const fb = h('div', { class: 'fb' });
     const showFb = () => {
       const s2 = store.q[q.key] || {};
-      if (s2.ok) { fb.innerHTML = '<span class="good">✓ ' + (q.yes || 'Correct!') + '</span>'; return; }
+      if (s2.ok) { fb.innerHTML = q.type === 'check' ? '' : '<span class="good">✓ ' + (q.yes || 'Correct!') + '</span>'; return; }
       fb.innerHTML = s2.tries ? '<span class="bad">Not yet. Try again.</span> ' : '';
       const hintSpan = h('span', { class: 'hint' });
       const b = h('button', { class: 'link' }, 'Show hint');
@@ -427,6 +429,11 @@ function renderQs() {
       const row = h('div', { class: 'inrow' });
       row.appendChild(h('span', { class: 'muted' }, st.val ? `You placed ${q.label || 'the point'} at ${fmtP(st.val)}.` : `Click the grid to place ${q.label || 'the point'}.`));
       div.appendChild(row);
+    } else if (q.type === 'check') {
+      const row = h('div', { class: 'inrow' });
+      const b = h('button', { class: 'check' + (st.ok ? ' ok' : st.tries ? ' no' : '') }, st.ok ? '✓ Correct' : 'Check');
+      if (st.ok) b.disabled = true; else b.addEventListener('click', () => submit(1));
+      row.appendChild(b); div.appendChild(row);
     } else if (q.type === 'task') {
       const ok = checkQ(q);
       if (ok && !st.ok) { record(q, true, 1); }
@@ -728,8 +735,10 @@ const quadImg = (pts, sfx = '′') => ({ t: 'poly', pts, cls: 'img', labels: ABC
 
 // sequences screen
 const XF = { T: (p) => G.T(p, -6, -4), R: (p) => G.rot(p, 90), Y: (p) => G.refl(p, 'y-axis'), D: (p) => G.dil(p, 2), N: (p) => p };
-const XFN = { T: 'translate T<sub>−6, −4</sub>', R: 'rotate 90° about O', Y: 'reflect over the y-axis', D: 'dilate by 2 from O', N: '' };
-const XOPT = [['T', 'Translate T<sub>−6, −4</sub>'], ['R', 'Rotate 90°'], ['Y', 'Reflect over y-axis'], ['D', 'Dilate by 2']];
+const XFS = { T: 'T<sub>−6, −4</sub>', R: 'R<sub>90°</sub>', Y: 'r<sub>y-axis</sub>', D: 'D<sub>2</sub>', N: '' };
+const XOPT = [['N', '—'], ['T', 'T<sub>−6, −4</sub>'], ['R', 'R<sub>90°</sub>'], ['Y', 'r<sub>y-axis</sub>'], ['D', 'D<sub>2</sub>']];
+const both = (s) => s.f1 !== 'N' && s.f2 !== 'N';
+const seqNote = (s) => { const parts = [s.f2, s.f1].filter(k => k !== 'N').map(k => XFS[k]); return parts.length ? `<b>In composition notation:</b> <span class="nw">${parts.join(' ∘ ')} (ABCD)</span>` : '<span class="muted">Choose a first and a second transformation.</span>'; };
 const cnt = (s, k) => [s.f1, s.f2].filter(f => f === k).length;
 
 // rule screen
@@ -747,7 +756,7 @@ const SEQ = {
   R90: { n: 'rotate 90° counterclockwise', s: 'R<sub>90°</sub>', f: (p) => G.rot(p, 90) }, R180: { n: 'rotate 180°', s: 'R<sub>180°</sub>', f: (p) => G.rot(p, 180) },
   Td5: { n: 'translate 5 down', s: 'T<sub>0, −5</sub>', f: (p) => G.T(p, 0, -5) }, Tl5: { n: 'translate 5 left', s: 'T<sub>−5, 0</sub>', f: (p) => G.T(p, -5, 0) }, Tu2: { n: 'translate 2 up', s: 'T<sub>0, 2</sub>', f: (p) => G.T(p, 0, 2) },
 };
-const SEQK = Object.keys(SEQ).map(k => [k, SEQ[k].s ? `${SEQ[k].n} &nbsp;${NB(SEQ[k].s)}` : SEQ[k].n]);
+const SEQK = Object.keys(SEQ).map(k => [k, SEQ[k].s ? NB(SEQ[k].s) : '—']);
 const comp = (m1, m2, tri = '△ABC') => { const parts = [m2, m1].filter(k => k !== 'none').map(k => SEQ[k].s); return parts.length ? NB(parts.join(' ∘ ') + ` (${tri})`) : NB(tri); };
 const ABCm = [[1, 1], [4, 1], [1, 3]], DEF = ABCm.map(p => G.T(G.refl(p, 'y-axis'), 0, -5));
 
@@ -821,15 +830,15 @@ window.ACTIVITY = {
       gate: { code: 'SCALE',
         html: '<ol><li>Were your group’s <b>reflection</b> and <b>dilation</b> predictions right? Fill in those rows of your table.</li><li>Is the image of a reflection <b>congruent</b> to the pre-image? Be ready to argue.</li><li>What does a dilation keep? What does it change?</li><li>Wait for the class discussion. The code to keep going will be on the board.</li></ol>',
         wait: '<b>Done early?</b> On your desk, draw a figure and an image where <b>distance is preserved but orientation is not</b>. Then draw one where <b>angle measure is preserved but distance is not</b>. Which transformation did you use each time?' },
-            text: '<p>Choose a <b>first</b> transformation and a <b>second</b> transformation. The teal figure shows the image after the first step. The gold figure A″B″C″D″ is the final image.</p>',
-      state: { pts: Q0, f1: 'R', f2: 'D', meas: false },
-      controls: [{ t: 'buttons', key: 'f1', label: 'First:', options: XOPT }, { t: 'buttons', key: 'f2', label: 'Then:', options: [...XOPT, ['N', 'Nothing']] }],
-      draw: (s) => { const m = s.pts.map(XF[s.f1]); const sh = [O_, OT, { t: 'poly', pts: s.pts, cls: 'pre', labels: ABCD }]; if (s.f2 === 'N') { sh.push(quadImg(m)); return sh; } sh.push({ t: 'poly', pts: m, cls: 'mid', labels: pr(ABCD) }, quadImg(m.map(XF[s.f2]), '″')); return sh; },
-      info: (s) => { const m = s.pts.map(XF[s.f1]); const two = s.f2 !== 'N'; const fin = two ? m.map(XF[s.f2]) : m; return quadInfo(s.meas, s.pts, fin, two ? '″' : '′', `<b>Sequence:</b> ${XFN[s.f1]}${two ? ', then ' + XFN[s.f2] : ''}<br>`); },
+      text: '<p>Choose a <b>first</b> and a <b>second</b> transformation. The teal figure is the image after the first step. The gold figure is the final image. R<sub>90°</sub> and D<sub>2</sub> are about the origin O.</p><p>When you think your sequence works, click <b>Check</b>.</p>',
+      state: { pts: Q0, f1: 'N', f2: 'N' },
+      controls: [{ t: 'buttons', key: 'f1', label: 'First:', options: XOPT }, { t: 'buttons', key: 'f2', label: 'Then:', options: XOPT }],
+      draw: (s) => { const ks = [s.f1, s.f2].filter(k => k !== 'N'); const sh = [O_, OT, { t: 'poly', pts: s.pts, cls: 'pre', labels: ABCD }]; if (!ks.length) return sh; const m = s.pts.map(XF[ks[0]]); if (ks.length === 1) { sh.push(quadImg(m)); return sh; } sh.push({ t: 'poly', pts: m, cls: 'mid', labels: pr(ABCD) }, quadImg(m.map(XF[ks[1]]), '″')); return sh; },
+      info: seqNote,
       qs: [
-        { type: 'task', q: 'Build a sequence where the final image is <b>congruent</b> to ABCD, but its <b>orientation is reversed</b>.', check: (s) => cnt(s, 'D') === 0 && cnt(s, 'Y') === 1, hint: 'Which transformation reverses orientation? Which one changes the size? Use “Nothing” if you only need one step.' },
-        { type: 'task', q: 'Build a sequence of <b>two</b> transformations where the final image is <b>similar but not congruent</b>, with the <b>same orientation</b> as ABCD.', check: (s) => s.f2 !== 'N' && cnt(s, 'D') >= 1 && cnt(s, 'Y') % 2 === 0, hint: 'You need one transformation that changes the size. Stay away from the reflection.', after: [0] },
-        { type: 'task', q: 'Build a sequence of <b>two rigid motions</b> where the final image has the <b>same orientation</b> as ABCD.', check: (s) => s.f2 !== 'N' && cnt(s, 'D') === 0 && cnt(s, 'Y') % 2 === 0, hint: 'Leave out the dilation. Then use translations and rotations… or try reflecting twice!', after: [1] },
+        { type: 'check', q: 'Build a sequence where the final image is <b>congruent</b> to ABCD, but its <b>orientation is reversed</b>.', check: (s) => cnt(s, 'D') === 0 && cnt(s, 'Y') === 1, hint: 'Which transformation reverses orientation? Which one changes the size? Use “—” if you only need one step.' },
+        { type: 'check', q: 'Build a sequence of <b>two</b> transformations where the final image is <b>similar but not congruent</b>, with the <b>same orientation</b> as ABCD.', check: (s) => both(s) && cnt(s, 'D') >= 1 && cnt(s, 'Y') % 2 === 0, hint: 'You need one transformation that changes the size. Stay away from the reflection.', after: [0] },
+        { type: 'check', q: 'Build a sequence of <b>two rigid motions</b> where the final image has the <b>same orientation</b> as ABCD.', check: (s) => both(s) && cnt(s, 'D') === 0 && cnt(s, 'Y') % 2 === 0, hint: 'Leave out the dilation. Then use translations and rotations… or try reflecting twice!', after: [1] },
         { type: 'mc', q: 'A sequence made of <b>only rigid motions</b> always gives a final image that is…', choices: ['congruent to the pre-image', 'similar but not congruent', 'a different size', 'reversed in orientation'], answer: 0, after: [2] },
         { type: 'mc', q: 'If a sequence includes a dilation with k ≠ 1, the final image is…', choices: ['congruent to the pre-image', 'similar but not congruent', 'neither congruent nor similar'], answer: 1, after: [3] },
         { type: 'mc', q: 'Which property is preserved by <b>every</b> transformation in this activity?', choices: ['distance', 'angle measure', 'orientation', 'position on the grid'], answer: 1, after: [4], hint: 'Look back at your answers on screens 1–4. Which property got “Yes” every time?' },
@@ -841,7 +850,7 @@ window.ACTIVITY = {
       state: { m1: 'none', m2: 'none', found: {} },
       controls: [{ t: 'buttons', key: 'm1', label: 'First:', options: SEQK }, { t: 'buttons', key: 'm2', label: 'Then:', options: SEQK }],
       draw: (s) => { const mid = ABCm.map(SEQ[s.m1].f), fin = mid.map(SEQ[s.m2].f); if (G.samePoly(fin, DEF)) s.found[s.m1 + '|' + s.m2] = 1; const sh = [{ t: 'poly', pts: DEF, cls: 'target', dash: true, labels: ['D', 'E', 'F'] }, { t: 'poly', pts: ABCm, cls: 'pre', labels: ['A', 'B', 'C'] }]; if (s.m1 !== 'none') sh.push({ t: 'poly', pts: mid, cls: 'mid', dash: true }); sh.push({ t: 'poly', pts: fin, cls: 'img', labels: pr2(['A', 'B', 'C']) }); return sh; },
-      info: (s) => `First: <span class="mid">${SEQ[s.m1].n}</span>, then: <span class="img">${SEQ[s.m2].n}</span><br>In composition notation: <b>${comp(s.m1, s.m2)}</b>` + (s.m1 !== 'none' && s.m2 !== 'none' ? ` &nbsp;<span class="muted">(read right to left: ${SEQ[s.m1].s} happens first)</span>` : ''),
+      info: (s) => `In composition notation: <b>${comp(s.m1, s.m2)}</b>` + (s.m1 !== 'none' && s.m2 !== 'none' ? ` &nbsp;<span class="muted">(read right to left: ${SEQ[s.m1].s} happens first)</span>` : ''),
       qs: [
         { type: 'task', q: 'Find a sequence that maps △ABC onto △DEF.', check: (s) => G.samePoly(ABCm.map(SEQ[s.m1].f).map(SEQ[s.m2].f), DEF), hint: 'Is △DEF flipped? Which way? Then how far does it need to move?' },
         { type: 'task', q: 'Now find a <b>different</b> sequence that also maps △ABC onto △DEF.', check: (s) => Object.keys(s.found || {}).length >= 2, hint: 'Keep the same two moves. What happens if you switch which one goes first?', after: [0] },
