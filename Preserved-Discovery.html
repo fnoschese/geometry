@@ -818,7 +818,10 @@ window.ACTIVITY = {
     },
     {
       title: 'Sequences', showMid: true, group: true,
-      text: '<p>Choose a <b>first</b> transformation and a <b>second</b> transformation. The teal figure shows the image after the first step. The gold figure A″B″C″D″ is the final image.</p>',
+      gate: { code: 'SCALE',
+        html: '<ol><li>Were your group’s <b>reflection</b> and <b>dilation</b> predictions right? Fill in those rows of your table.</li><li>Is the image of a reflection <b>congruent</b> to the pre-image? Be ready to argue.</li><li>What does a dilation keep? What does it change?</li><li>Wait for the class discussion. The code to keep going will be on the board.</li></ol>',
+        wait: '<b>Done early?</b> On your desk, draw a figure and an image where <b>distance is preserved but orientation is not</b>. Then draw one where <b>angle measure is preserved but distance is not</b>. Which transformation did you use each time?' },
+            text: '<p>Choose a <b>first</b> transformation and a <b>second</b> transformation. The teal figure shows the image after the first step. The gold figure A″B″C″D″ is the final image.</p>',
       state: { pts: Q0, f1: 'R', f2: 'D', meas: false },
       controls: [{ t: 'buttons', key: 'f1', label: 'First:', options: XOPT }, { t: 'buttons', key: 'f2', label: 'Then:', options: [...XOPT, ['N', 'Nothing']] }],
       draw: (s) => { const m = s.pts.map(XF[s.f1]); const sh = [O_, OT, { t: 'poly', pts: s.pts, cls: 'pre', labels: ABCD }]; if (s.f2 === 'N') { sh.push(quadImg(m)); return sh; } sh.push({ t: 'poly', pts: m, cls: 'mid', labels: pr(ABCD) }, quadImg(m.map(XF[s.f2]), '″')); return sh; },
@@ -850,7 +853,7 @@ window.ACTIVITY = {
     {
       title: 'Read the rule',
       gate: { code: 'ORDER',
-        html: '<ol><li>Were your group’s <b>reflection</b> and <b>dilation</b> predictions right? Fill in those rows of your table.</li><li>Is the image of a reflection <b>congruent</b> to the pre-image? Be ready to argue.</li><li>Compare with your group: did everyone find the <b>same</b> sequences on screen 6?</li><li>Does the <b>order</b> of the two transformations matter here? Be ready to explain.</li><li>Wait for the class discussion. The code to keep going will be on the board.</li></ol>',
+        html: '<ol><li>Compare with your group: did everyone find the <b>same</b> sequences on screen 6?</li><li>Does the <b>order</b> of the two transformations matter here? Be ready to explain.</li><li>Wait for the class discussion. The code to keep going will be on the board.</li></ol>',
         wait: '<b>Done early?</b> Go back to screen 5. Find two transformations where switching the order gives a <b>different</b> final image. Sketch both on your desk.' },
       
       text: '<p>Last screen before the handout practice. On the Regents, a transformation is often given as a <b>rule</b>. Click each rule to see what it does to ABCD.</p>',
