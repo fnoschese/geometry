@@ -785,6 +785,9 @@ window.ACTIVITY = {
     },
     {
       title: 'Reflections', predict: true,
+      gate: { code: 'GLOVE',
+        html: '<ol><li>Compare with your group: which of your predictions were <b>right</b>? Which were <b>wrong</b>?</li><li>Fill in the Translation and Rotation rows of the <b>What is preserved?</b> table on your handout.</li><li>Do translations and rotations change the size, the shape, or the orientation? Be ready to explain.</li><li>Wait for the class discussion. The code to keep going will be on the board.</li></ol>',
+        wait: '<b>Done early?</b> On your desk, predict the <b>Reflection</b> and <b>Dilation</b> rows of the table in pencil. Can you find a transformation that changes orientation?' },
       text: '<p>Now ABCD is reflected over a line. Click a button to change the line of reflection, and drag the vertices of ABCD.</p>',
       state: { pts: Q0, L: 'y-axis', tried: { 'y-axis': 1 }, meas: false },
       controls: [{ t: 'buttons', key: 'L', label: 'Reflect over:', options: Object.keys(REFL).map(k => [k, RLBL[k]]), on: (s) => { s.tried[s.L] = 1; } }],
@@ -799,10 +802,7 @@ window.ACTIVITY = {
     },
     {
       title: 'Dilations', predict: true,
-      gate: { code: 'GLOVE',
-        html: '<ol><li>Compare with your group: which of your predictions were <b>right</b>? Which were <b>wrong</b>?</li><li>Fill in the Translation, Rotation, and Reflection rows of the <b>What is preserved?</b> table on your handout.</li><li>Is the image of a reflection <b>congruent</b> to the pre-image? Be ready to argue.</li><li>Wait for the class discussion. The code to keep going will be on the board.</li></ol>',
-        wait: '<b>Done early?</b> On your desk, draw a figure and an image where <b>distance is preserved but orientation is not</b>. Then predict the <b>Dilation</b> row of the table in pencil.' },
-      
+            
       text: '<p>Now ABCD is dilated from the origin O. Use the slider to change the scale factor k, and drag the vertices of ABCD.</p>',
       range: [-2, 16, -2, 10],
       state: { pts: Q0, k: 2, big: true, small: false, meas: false },
@@ -850,7 +850,7 @@ window.ACTIVITY = {
     {
       title: 'Read the rule',
       gate: { code: 'ORDER',
-        html: '<ol><li>Was your group’s <b>dilation</b> prediction right? Fill in the Dilation row of your table.</li><li>Compare with your group: did everyone find the <b>same</b> sequences on screen 6?</li><li>Does the <b>order</b> of the two transformations matter here? Be ready to explain.</li><li>Wait for the class discussion. The code to keep going will be on the board.</li></ol>',
+        html: '<ol><li>Were your group’s <b>reflection</b> and <b>dilation</b> predictions right? Fill in those rows of your table.</li><li>Is the image of a reflection <b>congruent</b> to the pre-image? Be ready to argue.</li><li>Compare with your group: did everyone find the <b>same</b> sequences on screen 6?</li><li>Does the <b>order</b> of the two transformations matter here? Be ready to explain.</li><li>Wait for the class discussion. The code to keep going will be on the board.</li></ol>',
         wait: '<b>Done early?</b> Go back to screen 5. Find two transformations where switching the order gives a <b>different</b> final image. Sketch both on your desk.' },
       
       text: '<p>Last screen before the handout practice. On the Regents, a transformation is often given as a <b>rule</b>. Click each rule to see what it does to ABCD.</p>',
