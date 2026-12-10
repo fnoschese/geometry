@@ -621,7 +621,7 @@ function go(i) {
   S = typeof scr.state === 'function' ? scr.state() : JSON.parse(JSON.stringify(scr.state || {}));
   $('#stitle').innerHTML = `${i + 1}. ${scr.title}`;
   let ban = '';
-  if (scr.predict) ban = '<div class="banner exp">📝 <b>Check your group’s prediction.</b> Look at the grid first. Then turn on Show measurements. Were you right?</div>';
+  if (scr.predict) ban = '<div class="banner exp">📝 <b>Check your group’s prediction.</b> Look carefully at the grid. Were you right?</div>';
   if (scr.group) ban = '<div class="banner grp">👥 <b>Group challenge.</b> Talk it out together first. Then everyone builds it on their own laptop.</div>';
   $('#stext').innerHTML = ban + (scr.text || '');
   { const lm = document.getElementById('legendmid'); if (lm) lm.style.display = scr.showMid ? '' : 'none'; }
@@ -700,7 +700,7 @@ const slopeTxt = (a, b) => { const m = G.slope(a, b); return isFinite(m) ? r2(m)
 const angAt = (p, i) => r2(G.ang(p[(i + 3) % 4], p[i], p[(i + 1) % 4])) + '°';
 const len = (p, i, j) => r2(G.dist(p[i], p[j]));
 function quadInfo(on, P, I, sfx = '′', head = '') {
-  if (!on) return head + '<span class="muted">Predict by <b>looking</b> at the grid first. Then check <b>Show measurements</b> to test your prediction.</span>';
+  if (!on) return head + '<span class="muted">Count side lengths, compare corners, and trace the vertices on the grid.</span>';
   const n = ABCD, m = ABCD.map(c => c + sfx);
   return head + `<table><tr><th></th><th>Pre-image</th><th>Image</th></tr>
   <tr><td>Side</td><td class="pre">AB = ${len(P, 0, 1)}</td><td class="img">${m[0]}${m[1]} = ${len(I, 0, 1)}</td></tr>
@@ -711,8 +711,8 @@ function quadInfo(on, P, I, sfx = '′', head = '') {
   <tr><td>Orientation</td><td class="pre">${nw('A→B→C→D')}<br>${G.orient(P)}</td><td class="img">${nw(m.join('→'))}<br>${G.orient(I)}</td></tr></table>`;
 }
 const MEAS = { t: 'toggle', key: 'meas', text: 'Show measurements' };
-const H_DIST = 'Count the length of AB and A′B′ on the grid. Then check with Show measurements.';
-const H_ANG = 'Look at the corner at A and the corner at A′. Is one more open than the other? Then check with Show measurements.';
+const H_DIST = 'Count the length of AB and A′B′ on the grid. Are they the same?';
+const H_ANG = 'Look at the corner at A and the corner at A′. Is one more open than the other?';
 const H_PAR = 'Look at sides A′B′ and D′C′. Would they ever cross if you extended them? Compare their slopes.';
 const H_OR = 'Trace A → B → C → D with your finger. Is it clockwise or counterclockwise? Now trace A′ → B′ → C′ → D′.';
 function presSet(a) {
@@ -761,7 +761,7 @@ window.ACTIVITY = {
       title: 'Translations', predict: true,
       text: '<p>ABCD is the purple <b>pre-image</b>. Its sides AB and DC are parallel. Use the sliders to change the translation vector, and drag the vertices of ABCD. Watch the gold <b>image</b> A′B′C′D′.</p>',
       state: { pts: Q0, a: -6, b: 4, meas: false },
-      controls: [{ t: 'slider', key: 'a', label: 'Horizontal (a):', min: -8, max: 8 }, { t: 'slider', key: 'b', label: 'Vertical (b):', min: -8, max: 8 }, MEAS],
+      controls: [{ t: 'slider', key: 'a', label: 'Horizontal (a):', min: -8, max: 8 }, { t: 'slider', key: 'b', label: 'Vertical (b):', min: -8, max: 8 }],
       draw: (s) => { const im = s.pts.map(p => G.T(p, s.a, s.b)); const sh = [quadPre(s), quadImg(im)]; if (s.a || s.b) sh.unshift({ t: 'arrow', a: s.pts[0], b: im[0], cls: 'aux', dash: true, w: 1.8 }); return sh; },
       info: (s) => quadInfo(s.meas, s.pts, s.pts.map(p => G.T(p, s.a, s.b)), '′', `<b>${nw('T<sub>' + G.num(s.a) + ', ' + G.num(s.b) + '</sub>')}</b><br>`),
       qs: [
@@ -774,7 +774,7 @@ window.ACTIVITY = {
       title: 'Rotations', predict: true,
       text: '<p>Now ABCD is rotated <b>counterclockwise</b> about the origin O. Use the slider to change the angle, and drag the vertices of ABCD.</p>',
       state: { pts: Q0, deg: 90, meas: false },
-      controls: [{ t: 'slider', key: 'deg', label: 'Angle:', min: 15, max: 345, step: 15, fmt: (v) => v + '°' }, MEAS],
+      controls: [{ t: 'slider', key: 'deg', label: 'Angle:', min: 15, max: 345, step: 15, fmt: (v) => v + '°' }],
       draw: (s) => { const im = s.pts.map(p => G.rot(p, s.deg)); return [O_, OT, { t: 'arc', c: [0, 0], a: s.pts[0], deg: s.deg, cls: 'aux' }, quadPre(s), quadImg(im)]; },
       info: (s) => quadInfo(s.meas, s.pts, s.pts.map(p => G.rot(p, s.deg)), '′', `<b>${nw('R<sub>' + s.deg + '°</sub>')}</b> about O<br>`),
       qs: [
@@ -787,7 +787,7 @@ window.ACTIVITY = {
       title: 'Reflections', predict: true,
       text: '<p>Now ABCD is reflected over a line. Click a button to change the line of reflection, and drag the vertices of ABCD.</p>',
       state: { pts: Q0, L: 'y-axis', tried: { 'y-axis': 1 }, meas: false },
-      controls: [{ t: 'buttons', key: 'L', label: 'Reflect over:', options: Object.keys(REFL).map(k => [k, RLBL[k]]), on: (s) => { s.tried[s.L] = 1; } }, MEAS],
+      controls: [{ t: 'buttons', key: 'L', label: 'Reflect over:', options: Object.keys(REFL).map(k => [k, RLBL[k]]), on: (s) => { s.tried[s.L] = 1; } }],
       draw: (s) => { const [L, a, b] = REFL[s.L]; const im = s.pts.map(p => G.refl(p, L)); return [{ t: 'line', a, b, cls: 'line', w: 2.2, label: RLBL[s.L] }, quadPre(s), quadImg(im)]; },
       info: (s) => quadInfo(s.meas, s.pts, s.pts.map(p => G.refl(p, REFL[s.L][0])), '′', `<b>${nw('r<sub>' + RLBL[s.L] + '</sub>')}</b><br>`),
       qs: [
@@ -806,13 +806,13 @@ window.ACTIVITY = {
       text: '<p>Now ABCD is dilated from the origin O. Use the slider to change the scale factor k, and drag the vertices of ABCD.</p>',
       range: [-2, 16, -2, 10],
       state: { pts: Q0, k: 2, big: true, small: false, meas: false },
-      controls: [{ t: 'slider', key: 'k', label: 'Scale factor k =', min: 0.5, max: 3, step: 0.5, fmt: kfmt, on: (s) => { if (s.k > 1) s.big = true; if (s.k < 1) s.small = true; } }, MEAS],
+      controls: [{ t: 'slider', key: 'k', label: 'Scale factor k =', min: 0.5, max: 3, step: 0.5, fmt: kfmt, on: (s) => { if (s.k > 1) s.big = true; if (s.k < 1) s.small = true; } }],
       draw: (s) => [O_, OT, quadPre(s), quadImg(s.pts.map(p => G.dil(p, s.k)))],
       info: (s) => quadInfo(s.meas, s.pts, s.pts.map(p => G.dil(p, s.k)), '′', `<b>${nw('D<sub>' + kfmt(s.k) + '</sub>')}</b> from O<br>`),
       qs: [
         { type: 'task', q: 'Try a scale factor <b>less than 1</b>, and drag at least one vertex of ABCD.', check: (s) => s.small && !G.samePoly(s.pts, Q0), hint: 'Slide k to ½, then drag one of the shaded circles on ABCD.' },
         ...presSet({ dist: false, ang: true, par: true, orient: true }),
-        { type: 'mc', q: 'Set k = 2 and turn on Show measurements. A′B′ = ?', choices: ['AB', 'k × AB', 'k + AB', 'AB ÷ k'], answer: 1, after: [1, 2, 3, 4], hint: 'Compare A′B′ with AB in the measurements box. Then try k = 3.' },
+        { type: 'mc', q: 'Set k = 2. Count AB and A′B′ on the grid. A′B′ = ?', choices: ['AB', 'k × AB', 'k + AB', 'AB ÷ k'], answer: 1, after: [1, 2, 3, 4], hint: 'Count AB and A′B′ on the grid. Then try k = 3.' },
         { type: 'mc', q: 'So a dilation (k ≠ 1) is…', choices: ['a rigid motion: the image is congruent', 'not a rigid motion: the image is similar, but not congruent'], answer: 1, after: [5] },
       ],
     },
@@ -820,7 +820,7 @@ window.ACTIVITY = {
       title: 'Sequences', showMid: true, group: true,
       text: '<p>Choose a <b>first</b> transformation and a <b>second</b> transformation. The teal figure shows the image after the first step. The gold figure A″B″C″D″ is the final image.</p>',
       state: { pts: Q0, f1: 'R', f2: 'D', meas: false },
-      controls: [{ t: 'buttons', key: 'f1', label: 'First:', options: XOPT }, { t: 'buttons', key: 'f2', label: 'Then:', options: [...XOPT, ['N', 'Nothing']] }, MEAS],
+      controls: [{ t: 'buttons', key: 'f1', label: 'First:', options: XOPT }, { t: 'buttons', key: 'f2', label: 'Then:', options: [...XOPT, ['N', 'Nothing']] }],
       draw: (s) => { const m = s.pts.map(XF[s.f1]); const sh = [O_, OT, { t: 'poly', pts: s.pts, cls: 'pre', labels: ABCD }]; if (s.f2 === 'N') { sh.push(quadImg(m)); return sh; } sh.push({ t: 'poly', pts: m, cls: 'mid', labels: pr(ABCD) }, quadImg(m.map(XF[s.f2]), '″')); return sh; },
       info: (s) => { const m = s.pts.map(XF[s.f1]); const two = s.f2 !== 'N'; const fin = two ? m.map(XF[s.f2]) : m; return quadInfo(s.meas, s.pts, fin, two ? '″' : '′', `<b>Sequence:</b> ${XFN[s.f1]}${two ? ', then ' + XFN[s.f2] : ''}<br>`); },
       qs: [
@@ -855,7 +855,7 @@ window.ACTIVITY = {
       
       text: '<p>Last screen before the handout practice. On the Regents, a transformation is often given as a <b>rule</b>. Click each rule to see what it does to ABCD.</p>',
       state: { pts: Q0, r: 't', tried: { t: 1 }, meas: false },
-      controls: [{ t: 'buttons', key: 'r', label: 'Rule (x, y) →', options: Object.keys(RULES).map(k => [k, nw(RLAB[k])]), on: (s) => { s.tried[s.r] = 1; } }, MEAS],
+      controls: [{ t: 'buttons', key: 'r', label: 'Rule (x, y) →', options: Object.keys(RULES).map(k => [k, nw(RLAB[k])]), on: (s) => { s.tried[s.r] = 1; } }],
       draw: (s) => [O_, OT, quadPre(s), quadImg(s.pts.map(RULES[s.r]))],
       info: (s) => quadInfo(s.meas, s.pts, s.pts.map(RULES[s.r]), '′', `<b>${nw('(x, y) → ' + RLAB[s.r])}</b><br>`),
       qs: [
