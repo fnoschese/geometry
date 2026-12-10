@@ -693,7 +693,7 @@ const nw = (t) => `<span class="nw">${t}</span>`;
 
 // ---------------- What Is Preserved? ----------------
 const ABCD = ['A', 'B', 'C', 'D'];
-const Q0 = [[1, 1], [5, 1], [3, 3], [2, 3]]; // AB ∥ DC, not symmetric
+const Q0 = [[1, 1], [5, 1], [3, 3], [2, 3]]; // AB || DC, not symmetric
 const O_ = { t: 'pt', p: [0, 0], cls: 'line' }, OT = { t: 'text', p: [-0.35, -0.75], text: 'O', cls: 'line', bold: true, anchor: 'end', size: 15 };
 const isPar = (p) => { const m1 = G.slope(p[0], p[1]), m2 = G.slope(p[3], p[2]); if (!isFinite(m1) || !isFinite(m2)) return !isFinite(m1) && !isFinite(m2); return Math.abs(m1 - m2) < 1e-9; };
 const slopeTxt = (a, b) => { const m = G.slope(a, b); return isFinite(m) ? r2(m) : 'undefined'; };
@@ -707,7 +707,7 @@ function quadInfo(on, P, I, sfx = '′', head = '') {
   <tr><td>Side</td><td class="pre">BC = ${len(P, 1, 2)}</td><td class="img">${m[1]}${m[2]} = ${len(I, 1, 2)}</td></tr>
   <tr><td>Angle</td><td class="pre">m∠A = ${angAt(P, 0)}</td><td class="img">m∠${m[0]} = ${angAt(I, 0)}</td></tr>
   <tr><td>Angle</td><td class="pre">m∠B = ${angAt(P, 1)}</td><td class="img">m∠${m[1]} = ${angAt(I, 1)}</td></tr>
-  <tr><td>Parallel?</td><td class="pre">${nw('AB ∥ DC? ' + (isPar(P) ? 'Yes' : 'No'))}<br><span class="muted nw">slopes ${slopeTxt(P[0], P[1])} and ${slopeTxt(P[3], P[2])}</span></td><td class="img">${nw(m[0] + m[1] + ' ∥ ' + m[3] + m[2] + '? ' + (isPar(I) ? 'Yes' : 'No'))}<br><span class="muted nw">slopes ${slopeTxt(I[0], I[1])} and ${slopeTxt(I[3], I[2])}</span></td></tr>
+  <tr><td>Parallel?</td><td class="pre">${nw('AB || DC? ' + (isPar(P) ? 'Yes' : 'No'))}<br><span class="muted nw">slopes ${slopeTxt(P[0], P[1])} and ${slopeTxt(P[3], P[2])}</span></td><td class="img">${nw(m[0] + m[1] + ' || ' + m[3] + m[2] + '? ' + (isPar(I) ? 'Yes' : 'No'))}<br><span class="muted nw">slopes ${slopeTxt(I[0], I[1])} and ${slopeTxt(I[3], I[2])}</span></td></tr>
   <tr><td>Orientation</td><td class="pre">${nw('A→B→C→D')}<br>${G.orient(P)}</td><td class="img">${nw(m.join('→'))}<br>${G.orient(I)}</td></tr></table>`;
 }
 const MEAS = { t: 'toggle', key: 'meas', text: 'Show measurements' };
@@ -719,7 +719,7 @@ function presSet(a) {
   return [
     YN('Is <b>distance</b> preserved? (Is A′B′ = AB? Is B′C′ = BC?)', a.dist, { after: [0], hint: H_DIST }),
     YN('Is <b>angle measure</b> preserved? (Is m∠A′ = m∠A?)', a.ang, { after: [0], hint: H_ANG }),
-    YN('Is <b>parallelism</b> preserved? (When AB ∥ DC, is A′B′ ∥ D′C′?)', a.par, { after: [0], hint: H_PAR }),
+    YN('Is <b>parallelism</b> preserved? (When AB || DC, is A′B′ || D′C′?)', a.par, { after: [0], hint: H_PAR }),
     YN('Is <b>orientation</b> preserved? (Do the vertices go around in the <b>same direction</b>, clockwise or counterclockwise?)', a.orient, { after: [0], hint: H_OR }),
   ];
 }
