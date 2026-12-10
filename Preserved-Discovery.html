@@ -750,6 +750,10 @@ const XF = { T: (p) => G.T(p, -6, -4), R: (p) => G.rot(p, 90), Y: (p) => G.refl(
 const XFS = { T: 'T<sub>−6, −4</sub>', R: 'R<sub>90°</sub>', Y: 'r<sub>y-axis</sub>', D: 'D<sub>2</sub>', N: '' };
 const XOPT = [['N', '—'], ['T', 'T<sub>−6, −4</sub>'], ['R', 'R<sub>90°</sub>'], ['Y', 'r<sub>y-axis</sub>'], ['D', 'D<sub>2</sub>']];
 const both = (s) => s.f1 !== 'N' && s.f2 !== 'N';
+const XTW = { N: (p, t) => p, T: (p, t) => G.T(p, -6 * t, -4 * t), R: (p, t) => G.rot(p, 90 * t), Y: (p, t) => [p[0] * (1 - 2 * t), p[1]], D: (p, t) => G.dil(p, 1 + t) };
+const sig5 = (s) => s.f1 + '|' + s.f2;
+const STEP5 = 1100;
+function anim5(s, ok, done) { const ks = [s.f1, s.f2].filter(k => k !== 'N'); s.anim = { t0: performance.now(), ks }; const tot = Math.max(1, ks.length) * STEP5 + 250; const f = () => { window.__T.renderSVG(); if (performance.now() - s.anim.t0 < tot) requestAnimationFrame(f); else { s.anim = null; s.shown = sig5(s); done(); } }; requestAnimationFrame(f); }
 const seqNote = (s) => { const parts = [s.f2, s.f1].filter(k => k !== 'N').map(k => XFS[k]); return parts.length ? `<b>In composition notation:</b> <span class="nw">${parts.join(' ∘ ')} (ABCD)</span>` : '<span class="muted">Choose a first and a second transformation.</span>'; };
 const cnt = (s, k) => [s.f1, s.f2].filter(f => f === k).length;
 
@@ -847,15 +851,25 @@ window.ACTIVITY = {
       gate: { code: 'SCALE',
         html: '<ol><li>Were your group’s <b>reflection</b> and <b>dilation</b> predictions right? Fill in those rows of your table.</li><li>Is the image of a reflection <b>congruent</b> to the pre-image? Be ready to argue.</li><li>What does a dilation keep? What does it change?</li><li>Wait for the class discussion. The code to keep going will be on the board.</li></ol>',
         wait: '<b>Done early?</b> On your desk, draw a figure and an image where <b>distance is preserved but orientation is not</b>. Then draw one where <b>angle measure is preserved but distance is not</b>. Which transformation did you use each time?' },
-      text: '<p>Choose a <b>first</b> and a <b>second</b> transformation. The teal figure is the image after the first step. The gold figure is the final image. R<sub>90°</sub> and D<sub>2</sub> are about the origin O.</p><p>Each answer must be a sequence of <b>two</b> transformations. When you think your sequence works, click <b>Test</b>. You can test as many sequences as you like.</p>',
-      state: { pts: Q0, f1: 'N', f2: 'N' },
+      text: '<p>Choose a <b>first</b> and a <b>second</b> transformation. Click <b>Test</b> to watch ABCD move. The teal figure is the image after the first step. The gold figure is the final image. R<sub>90°</sub> and D<sub>2</sub> are about the origin O.</p><p>Each answer must be a sequence of <b>two</b> transformations. When you think your sequence works, click <b>Test</b>. You can test as many sequences as you like.</p>',
+      state: { pts: Q0, f1: 'N', f2: 'N', anim: null, shown: null },
       controls: [{ t: 'buttons', key: 'f1', label: 'First:', options: XOPT }, { t: 'buttons', key: 'f2', label: 'Then:', options: XOPT }],
-      draw: (s) => { const ks = [s.f1, s.f2].filter(k => k !== 'N'); const sh = [O_, OT, { t: 'poly', pts: s.pts, cls: 'pre', labels: ABCD }]; if (!ks.length) return sh; const m = s.pts.map(XF[ks[0]]); if (ks.length === 1) { sh.push(quadImg(m)); return sh; } sh.push({ t: 'poly', pts: m, cls: 'mid', labels: pr(ABCD) }, quadImg(m.map(XF[ks[1]]), '″')); return sh; },
+      draw: (s) => {
+        const sh0 = [O_, OT, { t: 'poly', pts: s.pts, cls: 'pre', labels: ABCD }];
+        if (s.anim) {
+          const ks = s.anim.ks; if (!ks.length) return sh0;
+          const e = performance.now() - s.anim.t0, ease = (t) => t * t * (3 - 2 * t);
+          const t1 = Math.min(1, e / STEP5), t2 = Math.max(0, Math.min(1, (e - STEP5) / STEP5));
+          if (ks.length === 1 || t2 <= 0) { sh0.push({ t: 'poly', pts: s.pts.map(p => XTW[ks[0]](p, ease(t1))), cls: 'img' }); return sh0; }
+          const m = s.pts.map(XF[ks[0]]); sh0.push({ t: 'poly', pts: m, cls: 'mid', dash: true }, { t: 'poly', pts: m.map(p => XTW[ks[1]](p, ease(t2))), cls: 'img' }); return sh0;
+        }
+        if (s.shown !== sig5(s)) return sh0;
+        const ks = [s.f1, s.f2].filter(k => k !== 'N'); const sh = sh0; if (!ks.length) return sh; const m = s.pts.map(XF[ks[0]]); if (ks.length === 1) { sh.push(quadImg(m)); return sh; } sh.push({ t: 'poly', pts: m, cls: 'mid', labels: pr(ABCD) }, quadImg(m.map(XF[ks[1]]), '″')); return sh; },
       info: seqNote,
       qs: [
-        { type: 'check', q: 'Build a sequence of <b>two</b> transformations where the final image is <b>congruent</b> to ABCD, but its <b>orientation is reversed</b>.', check: (s) => both(s) && cnt(s, 'D') === 0 && cnt(s, 'Y') === 1, hint: 'Which transformation reverses orientation? Which one changes the size?' },
-        { type: 'check', q: 'Build a sequence of <b>two</b> transformations where the final image is <b>similar but not congruent</b>, with the <b>same orientation</b> as ABCD.', check: (s) => both(s) && cnt(s, 'D') >= 1 && cnt(s, 'Y') % 2 === 0, hint: 'You need one transformation that changes the size. Stay away from the reflection.', after: [0] },
-        { type: 'check', q: 'Build a sequence of <b>two rigid motions</b> where the final image has the <b>same orientation</b> as ABCD.', check: (s) => both(s) && cnt(s, 'D') === 0 && cnt(s, 'Y') % 2 === 0, hint: 'Leave out the dilation. Then use translations and rotations… or try reflecting twice!', after: [1] },
+        { type: 'check', q: 'Build a sequence of <b>two</b> transformations where the final image is <b>congruent</b> to ABCD, but its <b>orientation is reversed</b>.', check: (s) => both(s) && cnt(s, 'D') === 0 && cnt(s, 'Y') === 1, sig: sig5, onTest: anim5, hint: 'Which transformation reverses orientation? Which one changes the size?' },
+        { type: 'check', q: 'Build a sequence of <b>two</b> transformations where the final image is <b>similar but not congruent</b>, with the <b>same orientation</b> as ABCD.', check: (s) => both(s) && cnt(s, 'D') >= 1 && cnt(s, 'Y') % 2 === 0, sig: sig5, onTest: anim5, hint: 'You need one transformation that changes the size. Stay away from the reflection.', after: [0] },
+        { type: 'check', q: 'Build a sequence of <b>two rigid motions</b> where the final image has the <b>same orientation</b> as ABCD.', check: (s) => both(s) && cnt(s, 'D') === 0 && cnt(s, 'Y') % 2 === 0, sig: sig5, onTest: anim5, hint: 'Leave out the dilation. Then use translations and rotations… or try reflecting twice!', after: [1] },
         { type: 'mc', q: 'A sequence made of <b>only rigid motions</b> always gives a final image that is…', choices: ['congruent to the pre-image', 'similar but not congruent', 'a different size', 'reversed in orientation'], answer: 0, after: [2] },
         { type: 'mc', q: 'If a sequence includes a dilation with k ≠ 1, the final image is…', choices: ['congruent to the pre-image', 'similar but not congruent', 'neither congruent nor similar'], answer: 1, after: [3] },
         { type: 'mc', q: 'Which property is preserved by <b>every</b> transformation in this activity?', choices: ['distance', 'angle measure', 'orientation', 'position on the grid'], answer: 1, after: [4], hint: 'Look back at your answers on screens 1–4. Which property got “Yes” every time?' },
