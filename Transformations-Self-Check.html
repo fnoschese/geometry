@@ -50,7 +50,7 @@ svg text{font:600 16px Arial,sans-serif;fill:#222}
 <div class="top"><div><label for="nm">Name:</label> <input id="nm" autocomplete="off" placeholder="First and last name"> <button class="btn" id="startBtn" style="margin-left:6px">Start</button></div>
 <div class="stat">Answered <b id="done">0</b> of <b id="tot">29</b> · Correct <b id="right">0</b></div></div>
 <p class="note" id="startMsg" role="status">Type your first and last name, then press Start.</p>
-<p class="note">Press <b>My code</b> (after the question numbers) to see your check-in code. Show it to your teacher when he asks for it.</p>
+<p class="note">Press <b>My code</b> (after the question numbers) to see your check-in code. Show it to your teacher when asked for.</p>
 <div id="work" hidden><div class="nums" id="nums"></div>
 <div id="main"></div></div>
 </div>
@@ -286,7 +286,7 @@ function results(){const n=S.filter(s=>s.ok).length,d=S.filter(s=>s.done).length
  <p class="note">${new Date().toLocaleDateString()} · Mark these on your I Can list. For each “Study this” skill, copy the prompt into Khan Academy’s Tutor Me.</p>`;
  let g='';Q.map((q,i)=>[q,i]).sort((a,b)=>a[0].n-b[0].n).forEach(([q,i])=>{if(q.g!==g){g=q.g;h+=`<div class="grp">${esc(g)}</div>`}const ok=S[i].ok;
   h+=`<div class="row"><span class="num">${q.n}.</span><span class="tag ${ok?'ok':'bad'}">${ok?(S[i].tries?'Got it (2nd try)':'Got it'):'Study this'}</span><div style="flex:1"><div>${esc(q.skill)}</div>${q.con?`<div class="note">${ok?'You can identify this construction from its marks (like a Regents multiple-choice question).':'You couldn’t identify this construction from its marks yet.'} The Self-Check can’t test whether you can make it, so practice drawing it with your compass.</div>`:''}${ok?'':`<div class="prompt" id="p${i}">${esc(tm(q.study))}</div><button class="copy" data-p="${i}">Copy Tutor Me prompt</button>`}</div></div>`;});
- h+=`<div class="btns"><button class="btn ghost" id="back">Back to the questions</button><button class="btn" id="again">Try again with new numbers</button></div><p class="note">Take a screenshot of this page if your teacher asks for it, or press <b>My code</b> to show him your check-in code.</p></div>`;
+ h+=`<div class="btns"><button class="btn ghost" id="back">Back to the questions</button><button class="btn" id="again">Try again with new numbers</button></div><p class="note">Take a screenshot of this page if your teacher asks for it, or press <b>My code</b> to show your check-in code.</p></div>`;
  $('main').innerHTML=h;
  document.querySelectorAll('.copy').forEach(b=>b.onclick=async()=>{const t=$('p'+b.dataset.p).textContent;try{await navigator.clipboard.writeText(t);b.textContent='Copied'}catch(e){const r=document.createRange();r.selectNodeContents($('p'+b.dataset.p));const s=getSelection();s.removeAllRanges();s.addRange(r);b.textContent='Selected: press Ctrl+C (⌘C)'}setTimeout(()=>b.textContent='Copy Tutor Me prompt',2500)});
  $('back').onclick=()=>{showRes=false;render()};$('again').onclick=()=>{const ord=Q.map(q=>q.n),miss={};Q.forEach((q,i)=>{miss[q.n]=S[i].done&&(!S[i].ok||S[i].tries>0)});const B=build();B.forEach((q,i)=>q.n=i+1);Q=ord.map(n=>B[n-1]);Q.forEach(q=>q.flag=miss[q.n]);S=Q.map(()=>({done:false,ok:false,val:null,tries:0,miss:null}));cur=0;showRes=false;rounds++;render();window.scrollTo(0,0)};}
@@ -326,7 +326,7 @@ function codePayload(){const nm=$('nm').value.trim().replace(/\s+/g,' ').replace
 function codeView(){const st=statusStr(),got=[...st].filter(c=>c==='1'||c==='2').length,ans=[...st].filter(c=>c!=='0').length;
  let h=`<div class="card codepage"><h2>Check-in code</h2>`;
  if(!blk){h+=`<p>Which block are you in?</p><div class="blkbtns">${BLOCKS.map(b=>`<button class="btn" data-blk="${b}">Block ${b}</button>`).join('')}</div>`}
- else{h+=`<p>Show this code to your teacher when he asks. It updates as you work.</p>
+ else{h+=`<p>Show this code to your teacher when asked for. It updates as you work.</p>
  <div class="codestats"><span><b>${esc($('nm').value.trim())}</b></span><span>Block <b>${esc(blk)}</b></span><span>Answered <b>${ans}</b> of ${Q.length}</span><span>Got it <b>${got}</b></span></div>
  <div id="qrWrap"></div><div id="codeText"></div><p><button class="linkbtn" id="chgBlk">Wrong block? Change it</button></p>`}
  h+=`<div class="btns" style="justify-content:center"><button class="btn ghost" id="codeBack">← Back to the questions</button></div></div>`;
