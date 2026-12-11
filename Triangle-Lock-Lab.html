@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Triangle Lock Lab</title>
+<style>
+:root{--purple:#4b2e83;--gold:#c99700;--ink:#1d1d1f;--muted:#666;--bg:#f6f4fa;--card:#fff;--good:#1e7d32;--bad:#b3261e;--lock:#6a3fb5}
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,Helvetica,sans-serif;color:var(--ink);background:var(--bg);font-size:17px;line-height:1.45}
+header{background:var(--purple);color:#fff;padding:10px 16px;box-shadow:0 2px 6px rgba(0,0,0,.15)}
+header h1{margin:0;font-size:20px}
+header p{margin:2px 0 0;font-size:14px;color:#eee}
+#main{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(320px,.75fr);gap:16px;padding:16px;max-width:1300px;margin:0 auto}
+@media (max-width:900px){#main{grid-template-columns:minmax(0,1fr);padding:10px}}
+.card{background:var(--card);border-radius:12px;box-shadow:0 1px 4px rgba(0,0,0,.08);padding:14px 16px;margin-bottom:16px}
+#gridcard{position:sticky;top:12px}
+@media (max-width:900px){#gridcard{position:static}}
+h2{margin:0 0 8px;font-size:19px;color:var(--purple)}
+#grid{width:100%;height:auto;display:block;touch-action:none;user-select:none;-webkit-user-select:none;background:#fff;border:1px solid #ddd;border-radius:8px}
+.handle{cursor:grab}
+.hit{cursor:pointer}
+circle.hit:hover{fill:rgba(106,63,181,.28)}
+line.hit:hover{stroke:rgba(106,63,181,.18)}
+#status{margin-top:10px;padding:10px 12px;border-radius:10px;font-weight:700;font-size:16px;background:#f1eef8;color:#333;min-height:44px}
+#status.same{background:#e6f4ea;color:var(--good)}
+#status.changed{background:#fdecea;color:var(--bad)}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+button{font-family:inherit}
+.btn{background:var(--purple);color:#fff;border:0;border-radius:8px;padding:8px 14px;font-size:15px;cursor:pointer}
+.btn.alt{background:#fff;color:var(--purple);border:2px solid var(--purple)}
+.btn.goldb{background:var(--gold);color:#1d1d1f}
+.parts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.part{display:flex;align-items:center;justify-content:space-between;gap:6px;border:2px solid #ccc;background:#fff;border-radius:10px;padding:8px 10px;font-size:16px;cursor:pointer;text-align:left}
+.part .v{font-weight:700}
+.part.on{border-color:var(--lock);background:#efe8fb}
+.part .lk{font-size:14px;color:#888}
+.part.on .lk{color:var(--lock);font-weight:700}
+#pattern{margin-top:8px;font-size:16px;min-height:22px}
+#pattern b{color:var(--purple);letter-spacing:2px}
+.tog{font-size:14px;color:var(--muted);display:flex;gap:14px;flex-wrap:wrap;margin-top:8px}
+#altbox{display:none;margin-top:12px;border-top:1px solid #eee;padding-top:10px}
+#altsvg{width:100%;max-width:420px;height:auto;display:block;background:#fff;border:1px solid #ddd;border-radius:8px}
+#altmsg{font-size:15px;margin:4px 0 8px}
+.ch{border-top:1px solid #eee;padding:8px 0}
+.ch .t{font-size:15px;margin-bottom:5px}
+.ch .t b{color:var(--purple)}
+.choice{border:1.5px solid #bbb;background:#fff;border-radius:8px;padding:5px 10px;font-size:14px;cursor:pointer;margin-right:6px}
+.choice.picked{background:#efe8fb;border-color:var(--lock);font-weight:700}
+.tip{font-size:14px;color:var(--muted)}
+.btn.mode.on{background:var(--purple);color:#fff}
+#modeBtns{display:inline-flex;gap:8px}
+.modes{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
+.ml{font-weight:700;color:var(--purple)}
+.seg2{display:inline-flex;border:2px solid var(--purple);border-radius:9px;overflow:hidden}
+.seg2 button{border:0;background:#fff;color:var(--purple);padding:6px 16px;font-size:15px;cursor:pointer}
+.seg2 button.on{background:var(--purple);color:#fff}
+.seg2 button:disabled{background:#eee;color:#aaa;cursor:not-allowed}
+.mtip{font-size:14px;color:var(--muted)}
+h3.grp{margin:14px 0 2px;font-size:16px;color:#1d1d1f;background:#f1eef8;padding:6px 10px;border-radius:8px}
+ol.how{margin:4px 0 0;padding-left:20px;font-size:15px}
+ol.how li{margin:3px 0}
+</style>
+</head>
+<body>
+<header>
+<h1>Triangle Lock Lab</h1>
+<p>Lock some parts of a triangle. Can it still change shape or size, or is it stuck being the same triangle?</p>
+</header>
+<div id="main">
+<div>
+  <div class="card" id="gridcard">
+    <svg id="grid" viewBox="0 0 640 440" aria-label="Triangle on a grid"></svg>
+    <div id="pattern"></div>
+    <div id="status">Drag the corners to make any triangle you like. Then lock some parts.</div>
+    <div class="btnrow">
+      <button class="btn alt" id="unlockBtn">Unlock all</button>
+      <button class="btn alt" id="newBtn">New random triangle</button>
+      <span id="modeBtns"><button class="btn alt mode on" id="modeDrag">Drag mode</button> <button class="btn alt mode" id="modeSwing" style="display:none">Swing mode</button></span>
+    </div>
+    <div class="tog">
+      <label><input type="checkbox" id="showMeas" checked> Show measurements</label>
+      <label><input type="checkbox" id="showGhost" checked> Show original (dashed)</label>
+    </div>
+  </div>
+</div>
+<div>
+  <div class="card">
+    <h2>How it works</h2>
+    <ol class="how">
+      <li>Drag the corners A, B and C to make a triangle.</li>
+      <li>Lock a side by clicking it. Lock an angle by clicking the shaded dot inside its corner. Locked parts turn purple and get tick marks or arcs. Click again to unlock.</li>
+      <li>Now drag the corners again. Locked parts can't change. Does the triangle <b>change</b>, or does it only <b>move</b>?</li>
+      <li>Dragging can't reach every triangle. When you lock <b>S S A</b>, a <b>Swing mode</b> button appears. Click it and swing the purple side around like a compass. Where does it close the triangle?</li>
+      <li>Answer each question and draw your sketches on your <b>Triangle Lock Lab handout</b>.</li>
+    </ol>
+  </div>
+</div>
+</div>
+<script>
+(function(){
+const S=32,W=640,H=440,NS='http://www.w3.org/2000/svg';
+const svg=document.getElementById('grid');
+const PARTS=['AB','BC','CA','A','B','C'];
+const NAMES={AB:'Side AB',BC:'Side BC',CA:'Side CA',A:'∠A',B:'∠B',C:'∠C'};
+// cyclic order around the triangle: A, AB, B, BC, C, CA
+const CYC=['A','AB','B','BC','C','CA'];
+let x=[5,4,11,9,15,4];
+let locked={};      // part -> target value
+let lockOrder=[];   // order parts were locked (for mark counts)
+let snapshot=null;  // coords when lock set last changed
+let altX=null;
+
+function P(x,i){return [x[2*i],x[2*i+1]];}
+function dist(p,q){return Math.hypot(p[0]-q[0],p[1]-q[1]);}
+function ang(v,p,q){const a=[p[0]-v[0],p[1]-v[1]],b=[q[0]-v[0],q[1]-v[1]];
+  const c=(a[0]*b[0]+a[1]*b[1])/(Math.hypot(...a)*Math.hypot(...b));return Math.acos(Math.max(-1,Math.min(1,c)));}
+function meas(x){const A=P(x,0),B=P(x,1),C=P(x,2);
+  return {AB:dist(A,B),BC:dist(B,C),CA:dist(C,A),A:ang(A,B,C),B:ang(B,C,A),C:ang(C,A,B)};}
+function cross(x){const A=P(x,0),B=P(x,1),C=P(x,2);return (B[0]-A[0])*(C[1]-A[1])-(B[1]-A[1])*(C[0]-A[0]);}
+function isAngle(p){return p.length===1;}
+function resid(x,lk){const m=meas(x);return Object.keys(lk).map(p=>isAngle(p)?(m[p]-lk[p])*4:(m[p]-lk[p]));}
+function jac(f,x,n){const g0=f(x),J=g0.map(()=>new Array(n).fill(0)),h=1e-6;
+  for(let j=0;j<n;j++){const xp=x.slice();xp[j]+=h;const g=f(xp);for(let i=0;i<g0.length;i++)J[i][j]=(g[i]-g0[i])/h;}return [g0,J];}
+function solve(A,b){const n=b.length,M=A.map((r,i)=>r.concat([b[i]]));
+  for(let c=0;c<n;c++){let p=c;for(let r=c+1;r<n;r++)if(Math.abs(M[r][c])>Math.abs(M[p][c]))p=r;[M[c],M[p]]=[M[p],M[c]];
+    if(Math.abs(M[c][c])<1e-14)continue;for(let r=0;r<n;r++){if(r===c)continue;const f=M[r][c]/M[c][c];for(let k=c;k<=n;k++)M[r][k]-=f*M[c][k];}}
+  return M.map((r,i)=>Math.abs(r[i])<1e-14?0:r[n]/r[i]);}
+// minimal-change projection onto the locked constraints
+function project(x0,lk){let x=x0.slice();const keys=Object.keys(lk);if(!keys.length)return x;
+  for(let it=0;it<60;it++){const [g,J]=jac(v=>resid(v,lk),x,6);
+    if(Math.max(...g.map(Math.abs))<1e-9)break;
+    const m=g.length,JJ=[];for(let i=0;i<m;i++){JJ.push([]);for(let k=0;k<m;k++){let s=0;for(let j=0;j<6;j++)s+=J[i][j]*J[k][j];JJ[i].push(s+(i===k?1e-7:0));}}
+    const y=solve(JJ,g);for(let j=0;j<6;j++){let s=0;for(let i=0;i<m;i++)s+=J[i][j]*y[i];x[j]-=s;}}
+  return x;}
+function maxRes(x,lk){const g=resid(x,lk);return g.length?Math.max(...g.map(Math.abs)):0;}
+function inView(x){for(let i=0;i<3;i++){const [a,b]=P(x,i);if(a<0.9||a>W/S-0.9||b<0.9||b>H/S-0.9)return false;}return true;}
+function minAngleDeg(x){const m=meas(x);return Math.min(m.A,m.B,m.C)*180/Math.PI;}
+function valid(x,sign){return Math.abs(cross(x))>0.6&&Math.sign(cross(x))===sign&&minAngleDeg(x)>2;}
+
+// ---------- drawing ----------
+const sx=a=>a*S, sy=b=>H-b*S;
+function el(t,a,parent){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);(parent||svg).appendChild(e);return e;}
+function scr(x,i){const [a,b]=P(x,i);return [sx(a),sy(b)];}
+function ticks(par,p,q,n,col){const mx=(p[0]+q[0])/2,my=(p[1]+q[1])/2,L=Math.hypot(q[0]-p[0],q[1]-p[1]),ux=(q[0]-p[0])/L,uy=(q[1]-p[1])/L,nx=-uy,ny=ux;
+  for(let k=0;k<n;k++){const o=(k-(n-1)/2)*7,cx=mx+ux*o,cy=my+uy*o;el('line',{x1:cx-nx*8,y1:cy-ny*8,x2:cx+nx*8,y2:cy+ny*8,stroke:col,'stroke-width':2.5},par);}}
+function arcs(par,v,p,q,n,col,r0){const a1=Math.atan2(p[1]-v[1],p[0]-v[0]),a2=Math.atan2(q[1]-v[1],q[0]-v[0]);
+  let d=a2-a1;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;
+  for(let k=0;k<n;k++){const r=r0+6*k,s=[v[0]+r*Math.cos(a1),v[1]+r*Math.sin(a1)],e=[v[0]+r*Math.cos(a1+d),v[1]+r*Math.sin(a1+d)];
+    el('path',{d:`M${s[0]},${s[1]} A${r},${r} 0 0 ${d>0?1:0} ${e[0]},${e[1]}`,fill:'none',stroke:col,'stroke-width':2.2},par);}}
+function bis(v,p,q){const a=[p[0]-v[0],p[1]-v[1]],b=[q[0]-v[0],q[1]-v[1]],la=Math.hypot(...a),lb=Math.hypot(...b);
+  let u=[a[0]/la+b[0]/lb,a[1]/la+b[1]/lb];const lu=Math.hypot(...u)||1;return [u[0]/lu,u[1]/lu];}
+function markCount(p){const same=lockOrder.filter(q=>isAngle(q)===isAngle(p));return same.indexOf(p)+1;}
+function fmt(p,v){return isAngle(p)?Math.round(v*180/Math.PI)+'°':v.toFixed(1);}
+const SIDES={AB:[0,1],BC:[1,2],CA:[2,0]},VERT={A:[0,1,2],B:[1,2,0],C:[2,0,1]};
+function drawTri(par,pts,opt){
+  const col='#1d1d1f',lc='#6a3fb5';
+  el('polygon',{points:pts.map(p=>p.join(',')).join(' '),fill:opt.fill||'rgba(75,46,131,.08)',stroke:col,'stroke-width':3,'stroke-linejoin':'round'},par);
+  for(const s in SIDES){const [i,j]=SIDES[s];if(locked[s]!==undefined)ticks(par,pts[i],pts[j],markCount(s),lc);}
+  for(const a in VERT){const [i,j,k]=VERT[a];if(locked[a]!==undefined)arcs(par,pts[i],pts[j],pts[k],markCount(a),lc,opt.r0||22);}
+}
+function draw(){
+  if(swing){drawSwing();return;}
+  svg.innerHTML='';
+  for(let i=0;i<=W/S;i++)el('line',{x1:i*S,y1:0,x2:i*S,y2:H,stroke:'#e6e6ee','stroke-width':1});
+  for(let j=0;j<=H/S;j++)el('line',{x1:0,y1:H-j*S,x2:W,y2:H-j*S,stroke:'#e6e6ee','stroke-width':1});
+  if(snapshot&&document.getElementById('showGhost').checked&&Object.keys(locked).length){
+    const g=[0,1,2].map(i=>scr(snapshot,i));
+    el('polygon',{points:g.map(p=>p.join(',')).join(' '),fill:'none',stroke:'#999','stroke-width':2,'stroke-dasharray':'7 6'});}
+  const pts=[0,1,2].map(i=>scr(x,i));
+  drawTri(svg,pts,{});
+  const cen=[(pts[0][0]+pts[1][0]+pts[2][0])/3,(pts[0][1]+pts[1][1]+pts[2][1])/3];
+  const m=meas(x),show=document.getElementById('showMeas').checked;
+  // side hit areas + labels
+  for(const s in SIDES){const [i,j]=SIDES[s],p=pts[i],q=pts[j];
+    const h=el('line',{x1:p[0],y1:p[1],x2:q[0],y2:q[1],stroke:'transparent','stroke-width':18,class:'hit'});h.addEventListener('click',()=>toggle(s));
+    if(show){const mx=(p[0]+q[0])/2,my=(p[1]+q[1])/2;let nx=-(q[1]-p[1]),ny=q[0]-p[0];const L=Math.hypot(nx,ny);nx/=L;ny/=L;
+      if((mx+nx-cen[0])*nx+(my+ny-cen[1])*ny<0){nx=-nx;ny=-ny;}
+      const t=el('text',{x:mx+nx*20,y:my+ny*20+5,'text-anchor':'middle','font-size':15,'font-weight':locked[s]!==undefined?700:400,fill:locked[s]!==undefined?'#6a3fb5':'#444'});t.textContent=m[s].toFixed(1);}}
+  for(const a in VERT){const [i,j,k]=VERT[a],v=pts[i],u=bis(v,pts[j],pts[k]);
+    const h=el('circle',{cx:v[0]+u[0]*34,cy:v[1]+u[1]*34,r:13,fill:locked[a]!==undefined?'rgba(106,63,181,.18)':'rgba(106,63,181,.10)',class:'hit'});h.addEventListener('click',()=>toggle(a));
+    if(show){const t=el('text',{x:v[0]+u[0]*58,y:v[1]+u[1]*58+5,'text-anchor':'middle','font-size':14,'font-weight':locked[a]!==undefined?700:400,fill:locked[a]!==undefined?'#6a3fb5':'#444'});t.textContent=Math.round(m[a]*180/Math.PI)+'°';}
+    const t=el('text',{x:v[0]-u[0]*22,y:v[1]-u[1]*22+6,'text-anchor':'middle','font-size':18,'font-weight':700,fill:'#4b2e83'});t.textContent=a;}
+  for(let i=0;i<3;i++){const c=el('circle',{cx:pts[i][0],cy:pts[i][1],r:11,fill:'#c99700',stroke:'#fff','stroke-width':2,class:'handle'});
+    c.addEventListener('pointerdown',e=>startDrag(e,i));}
+  updatePanel();
+}
+// ---------- dragging ----------
+let drag=-1;
+function toWorld(e){const r=svg.getBoundingClientRect();return [(e.clientX-r.left)*W/r.width/S,(H-(e.clientY-r.top)*H/r.height)/S];}
+function startDrag(e,i){drag=i;svg.setPointerCapture(e.pointerId);e.preventDefault();}
+svg.addEventListener('pointermove',e=>{if(swing){if(swingDrag)swingMove(e);return;}if(drag<0)return;let [a,b]=toWorld(e);
+  const free=!Object.keys(locked).length;if(free){a=Math.round(a);b=Math.round(b);}
+  const sign=Math.sign(cross(x));
+  // move in small steps toward the pointer so constrained motion stays smooth
+  const steps=free?1:8;let cur=x.slice();const [ox,oy]=P(cur,drag);
+  for(let s=1;s<=steps;s++){const t=cur.slice();t[2*drag]=ox+(a-ox)*s/steps;t[2*drag+1]=oy+(b-oy)*s/steps;
+    const np=free?t:project(t,locked);
+    if(maxRes(np,locked)<1e-4&&valid(np,sign)&&inView(np))cur=np;else break;}
+  if(cur!==x){x=cur;draw();}});
+svg.addEventListener('pointerup',()=>{drag=-1;swingDrag=false;});
+svg.addEventListener('pointercancel',()=>{drag=-1;});
+// ---------- locking ----------
+function toggle(p){const m=meas(x);
+  if(locked[p]!==undefined){delete locked[p];lockOrder=lockOrder.filter(q=>q!==p);}
+  else{locked[p]=m[p];lockOrder.push(p);}
+  snapshot=x.slice();hideAlt();draw();}
+function patternString(){const on=CYC.map(p=>locked[p]!==undefined);const n=on.filter(Boolean).length;if(!n)return '';
+  const letter=p=>isAngle(p)?'A':'S';
+  // start right after the longest run of unlocked parts
+  let best=0,bestLen=-1;for(let i=0;i<6;i++){if(on[i])continue;let L=0;while(L<6&&!on[(i+L)%6])L++;if(L>bestLen){bestLen=L;best=(i+L)%6;}}
+  if(n===6)best=0;
+  const fwd=[],bwd=[];for(let k=0;k<6;k++){const i=(best+k)%6;if(on[i])fwd.push(letter(CYC[i]));}
+  for(let k=0;k<6;k++){const i=((best-1-k)%6+12)%6;if(on[i])bwd.push(letter(CYC[i]));}
+  const pref=['SSS','SAS','ASA','AAS','SSA','AAA'],f=fwd.join(''),b=bwd.join('');
+  const pick=pref.includes(f)?f:(pref.includes(b)?b:f);return pick.split('').join(' ');}
+function updatePanel(){const m=meas(x);
+  const ps=patternString();
+  let note='';const ks=Object.keys(locked);
+  if(ks.length===2){const a=ks.find(isAngle),sd=ks.find(k=>!isAngle(k));if(a&&sd)note=sd.includes(a)?' (the side is next to the angle)':' (the side is across from the angle)';}
+  document.getElementById('modeSwing').style.display=swingType()?'':'none';
+  document.getElementById('pattern').innerHTML=ps?`Locked (going around the triangle): <b>${ps}</b>${note}`:'Nothing locked yet.';
+  const st=document.getElementById('status');
+  if(!Object.keys(locked).length){st.className='';st.textContent='Drag the corners to make any triangle you like. Then lock some parts.';return;}
+  const o=meas(snapshot),diff=Math.max(Math.abs(o.AB-m.AB),Math.abs(o.BC-m.BC),Math.abs(o.CA-m.CA));
+  const moved=Math.max(...x.map((v,i)=>Math.abs(v-snapshot[i])));
+  if(diff>0.05){st.className='changed';st.textContent='Different triangle! Every locked part still matches, but the triangle changed. These parts are NOT enough.';}
+  else if(moved>0.05){st.className='same';st.textContent='Same triangle. It moved, but its size and shape did not change (it is congruent to the original).';}
+  else{st.className='';st.textContent='Now drag a corner. Can you change the triangle without changing the locked parts?';}
+}
+// ---------- search for a different triangle ----------
+function shapeX(p){const [c,b,A]=p;return [0,0,c,0,b*Math.cos(A),b*Math.sin(A)];}
+function findOthers(){const lk=locked,m0=meas(x),ref=Math.max(m0.AB,m0.BC,m0.CA);const sols=[];
+  const f=p=>{const g=resid(shapeX(p),lk);return g;};
+  for(let s=0;s<400;s++){let p=[ref*(0.3+Math.random()*1.4),ref*(0.3+Math.random()*1.4),0.08+Math.random()*(Math.PI-0.16)];
+    let lam=1e-3;
+    for(let it=0;it<80;it++){const [g,J]=jac(f,p,3);const err=g.reduce((a,v)=>a+v*v,0);if(err<1e-20)break;
+      const JTJ=[[0,0,0],[0,0,0],[0,0,0]],JTg=[0,0,0];
+      for(let i=0;i<g.length;i++)for(let a=0;a<3;a++){JTg[a]+=J[i][a]*g[i];for(let b=0;b<3;b++)JTJ[a][b]+=J[i][a]*J[i][b];}
+      for(let a=0;a<3;a++)JTJ[a][a]+=lam*(1+JTJ[a][a]);
+      const d=solve(JTJ,JTg),np=[p[0]-d[0],p[1]-d[1],p[2]-d[2]];
+      const ne=f(np).reduce((a,v)=>a+v*v,0);if(np[0]>0.2&&np[1]>0.2&&np[2]>0.01&&np[2]<Math.PI-0.01&&ne<err){p=np;lam*=0.3;}else lam*=10;
+      if(lam>1e8)break;}
+    const X=shapeX(p);if(maxRes(X,lk)>1e-5)continue;
+    const m=meas(X);if(Math.min(m.A,m.B,m.C)*180/Math.PI<4)continue;
+    const mx=Math.max(m.AB,m.BC,m.CA);if(mx>15||Math.min(m.AB,m.BC,m.CA)<0.6)continue;
+    const d=Math.max(Math.abs(m.AB-m0.AB),Math.abs(m.BC-m0.BC),Math.abs(m.CA-m0.CA));
+    if(d>0.4)sols.push(X);}
+  return sols;}
+function place(X){// put the new triangle where the current one is: same A, same direction for AB, same orientation
+  const sign=Math.sign(cross(x)),A=P(x,0),B=P(x,1),th=Math.atan2(B[1]-A[1],B[0]-A[0]),c=Math.cos(th),s=Math.sin(th);
+  let Y=[];for(let i=0;i<3;i++){let [a,b]=P(X,i);if(sign<0)b=-b;Y.push(A[0]+a*c-b*s,A[1]+a*s+b*c);}
+  if(!inView(Y)){const xs=[Y[0],Y[2],Y[4]],ys=[Y[1],Y[3],Y[5]];const dx=W/S/2-(Math.min(...xs)+Math.max(...xs))/2,dy=H/S/2-(Math.min(...ys)+Math.max(...ys))/2;
+    Y=Y.map((v,i)=>v+(i%2?dy:dx));}
+  return Y;}
+function hideAlt(){}
+document.getElementById('unlockBtn').onclick=()=>{swing=null;setModeUI(false);locked={};lockOrder=[];snapshot=null;hideAlt();draw();};
+document.getElementById('newBtn').onclick=()=>{swing=null;setModeUI(false);locked={};lockOrder=[];snapshot=null;hideAlt();
+  for(let t=0;t<200;t++){const r=()=>[2+Math.floor(Math.random()*16),2+Math.floor(Math.random()*10)];const y=[...r(),...r(),...r()];
+    if(Math.abs(cross(y))>14&&minAngleDeg(y)>20){x=y;break;}}draw();};
+document.getElementById('showMeas').onchange=draw;document.getElementById('showGhost').onchange=draw;
+
+// ---------- swing mode (S S S and S S A) ----------
+let swing=null,swingDrag=false;
+const L3='ABC';
+function sideKey(i,j){for(const k in SIDES){const [p,q]=SIDES[k];if((p===i&&q===j)||(p===j&&q===i))return k;}}
+function swingType(){const ks=Object.keys(locked);if(ks.length!==3)return null;
+  const an=ks.filter(isAngle),sd=ks.filter(k=>!isAngle(k));
+  if(sd.length===2&&an.length===1){const a=an[0];if(sd.filter(k=>k.includes(a)).length===1)return 'SSA';}
+  return null;}
+function sub(p,q){return [p[0]-q[0],p[1]-q[1]];}
+function startSwing(){const t=swingType();if(!t)return;hideAlt();
+  const m=meas(x);let a,b,c,sols=[],r,pivot,extra={};
+  if(t==='SSA'){const an=Object.keys(locked).find(isAngle);a=L3.indexOf(an);
+    const adj=Object.keys(locked).find(k=>!isAngle(k)&&k.includes(an));b=L3.indexOf(adj.replace(an,''));c=3-a-b;
+    const A=P(x,a),B=P(x,b),C=P(x,c);let u=sub(C,A);const lu=Math.hypot(...u);u=[u[0]/lu,u[1]/lu];
+    r=locked[sideKey(b,c)];pivot=B;const w=sub(A,B),uw=u[0]*w[0]+u[1]*w[1],disc=uw*uw-(w[0]*w[0]+w[1]*w[1])+r*r;
+    if(disc>=0){for(const sg of [-1,1]){const tt=-uw+sg*Math.sqrt(disc);if(tt>0.05)sols.push([A[0]+tt*u[0],A[1]+tt*u[1]]);}}
+    if(sols.length===2&&dist(sols[0],sols[1])<0.05)sols=[sols[0]];
+    extra={u,A};}
+  else{// pick the base side whose flipped copy fits on the grid (prefer a flatter base)
+    let best=null;
+    for(const [i,j] of [[0,1],[1,2],[2,0],[1,0],[2,1],[0,2]]){const k=3-i-j,A=P(x,i),B=P(x,j),rr=locked[sideKey(i,k)],R2=locked[sideKey(j,k)],d=dist(A,B);
+      const aa=(rr*rr-R2*R2+d*d)/(2*d),hh=Math.sqrt(Math.max(0,rr*rr-aa*aa)),ex=sub(B,A).map(v=>v/d),mid=[A[0]+aa*ex[0],A[1]+aa*ex[1]];
+      const ss=[[mid[0]-hh*ex[1],mid[1]+hh*ex[0]],[mid[0]+hh*ex[1],mid[1]-hh*ex[0]]];
+      const pts=[A,B,...ss],xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),bw=Math.max(...xs)-Math.min(...xs),bh=Math.max(...ys)-Math.min(...ys);
+      const fit=bw<W/S-1.6&&bh<H/S-1.6;
+      const score=(fit?100:0)-Math.abs(B[1]-A[1])/d-(fit?0:bh);
+      const dx=W/S/2-(Math.max(...xs)+Math.min(...xs))/2,dy=H/S/2-(Math.max(...ys)+Math.min(...ys))/2;
+      if(!best||score>best.score)best={score,i,j,k,rr,R2,ss,dx,dy};}
+    // slide the whole triangle (a rigid motion) so both places it can close are on the grid
+    x=x.map((v,n)=>v+(n%2?best.dy:best.dx));if(snapshot)snapshot=snapshot.map((v,n)=>v+(n%2?best.dy:best.dx));
+    a=best.i;b=best.j;c=best.k;r=best.rr;pivot=P(x,a);sols=best.ss.map(p=>[p[0]+best.dx,p[1]+best.dy]);extra={R2:best.R2,B:P(x,b)};}
+  const C=P(x,c);let orig=0;sols.forEach((p,i)=>{if(dist(p,C)<dist(sols[orig],C))orig=i;});
+  swing={t,a,b,c,r,pivot,sols,orig,found:new Set([orig]),closed:orig,E:sols[orig].slice(),...extra};
+  setModeUI(true);draw();}
+function endSwing(){if(swing&&swing.closed>=0){const E=swing.sols[swing.closed];const y=x.slice();y[2*swing.c]=E[0];y[2*swing.c+1]=E[1];x=y;}
+  swing=null;setModeUI(false);draw();}
+function setModeUI(sw){document.getElementById('modeDrag').classList.toggle('on',!sw);document.getElementById('modeSwing').classList.toggle('on',sw);}
+document.getElementById('modeSwing').onclick=()=>{if(!swing)startSwing();};
+document.getElementById('modeDrag').onclick=()=>{if(swing)endSwing();};
+function swingMove(e){const p=toWorld(e),v=sub(p,swing.pivot),L=Math.hypot(...v)||1;let E=[swing.pivot[0]+v[0]/L*swing.r,swing.pivot[1]+v[1]/L*swing.r];
+  swing.closed=-1;swing.sols.forEach((q,i)=>{if(dist(q,E)<0.35){E=q.slice();swing.closed=i;swing.found.add(i);}});swing.E=E;drawSwing();}
+function drawSwing(){svg.innerHTML='';const sw=swing,lc='#6a3fb5';
+  for(let i=0;i<=W/S;i++)el('line',{x1:i*S,y1:0,x2:i*S,y2:H,stroke:'#e6e6ee','stroke-width':1});
+  for(let j=0;j<=H/S;j++)el('line',{x1:0,y1:H-j*S,x2:W,y2:H-j*S,stroke:'#e6e6ee','stroke-width':1});
+  const T=p=>[sx(p[0]),sy(p[1])];
+  const A=T(P(x,sw.a)),B=T(P(x,sw.b)),E=T(sw.E),piv=T(sw.pivot);
+  // circle the loose end can reach
+  el('circle',{cx:piv[0],cy:piv[1],r:sw.r*S,fill:'none',stroke:'#b9a6dd','stroke-width':1.5,'stroke-dasharray':'5 5'});
+  if(sw.t==='SSA'){const far=T([sw.A[0]+sw.u[0]*40,sw.A[1]+sw.u[1]*40]);
+    el('line',{x1:A[0],y1:A[1],x2:far[0],y2:far[1],stroke:'#888','stroke-width':2,'stroke-dasharray':'8 6'});}
+  else{const Bc=T(sw.B);el('circle',{cx:Bc[0],cy:Bc[1],r:sw.R2*S,fill:'none',stroke:'#cfcfcf','stroke-width':1.5,'stroke-dasharray':'5 5'});}
+  const closed=sw.closed>=0;
+  if(closed){el('polygon',{points:[A,B,E].map(p=>p.join(',')).join(' '),fill:sw.closed===sw.orig?'rgba(75,46,131,.10)':'rgba(201,151,0,.18)',stroke:'none'});}
+  // fixed side a-b
+  el('line',{x1:A[0],y1:A[1],x2:B[0],y2:B[1],stroke:'#1d1d1f','stroke-width':3});ticks(svg,A,B,markCount(sideKey(sw.a,sw.b)),lc);
+  if(sw.t==='SSA'){const rayPt=T([sw.A[0]+sw.u[0],sw.A[1]+sw.u[1]]);arcs(svg,A,B,rayPt,markCount(L3[sw.a]),lc,22);
+    if(closed)el('line',{x1:A[0],y1:A[1],x2:E[0],y2:E[1],stroke:'#1d1d1f','stroke-width':3});}
+  else if(closed){el('line',{x1:B[0],y1:B[1],x2:E[0],y2:E[1],stroke:'#1d1d1f','stroke-width':3});ticks(svg,B,E,markCount(sideKey(sw.b,sw.c)),lc);}
+  // outline of every other place it closes
+  sw.sols.forEach((q,i)=>{if(i===sw.orig)return;const Q=T(q);
+    el('polygon',{points:[A,B,Q].map(p=>p.join(',')).join(' '),fill:'none',stroke:'#c99700','stroke-width':2.5,'stroke-dasharray':'8 6'});
+    if(!sw.found.has(i))el('circle',{cx:Q[0],cy:Q[1],r:16,fill:'none',stroke:'#c99700','stroke-width':2.5,'stroke-dasharray':'4 3'});});
+  // places it has closed
+  sw.found.forEach(i=>{const q=T(sw.sols[i]);el('circle',{cx:q[0],cy:q[1],r:16,fill:'none',stroke:'#c99700','stroke-width':2.5,'stroke-dasharray':'4 3'});});
+  // swinging stick
+  el('line',{x1:piv[0],y1:piv[1],x2:E[0],y2:E[1],stroke:lc,'stroke-width':5,'stroke-linecap':'round'});
+  ticks(svg,piv,E,markCount(sw.t==='SSA'?sideKey(sw.b,sw.c):sideKey(sw.a,sw.c)),'#1d1d1f');
+  const lab=(p,txt)=>{const t=el('text',{x:p[0],y:p[1],'text-anchor':'middle','font-size':18,'font-weight':700,fill:'#4b2e83'});t.textContent=txt;};
+  lab([A[0]-16,A[1]+22],L3[sw.a]);lab([B[0],B[1]-16],L3[sw.b]);{const d=sub(E,piv),l=Math.hypot(...d)||1;lab([E[0]+d[0]/l*24,E[1]+d[1]/l*24+6],L3[sw.c]);}
+  const h=el('circle',{cx:E[0],cy:E[1],r:13,fill:'#c99700',stroke:'#fff','stroke-width':2,class:'handle'});
+  h.addEventListener('pointerdown',ev=>{swingDrag=true;svg.setPointerCapture(ev.pointerId);ev.preventDefault();});
+  // status
+  const st=document.getElementById('status'),nm=L3[sw.c],stick=sw.t==='SSA'?L3[sw.b]+nm:L3[sw.a]+nm,pv=sw.t==='SSA'?L3[sw.b]:L3[sw.a];
+  const free=sw.t==='SSA'?L3[sw.a]+nm:L3[sw.b]+nm;
+  const cnt=`Places it closes found so far: ${sw.found.size}.`;
+  if(!closed){st.className='';st.textContent=`Drag the gold dot to swing side ${stick} around ${pv}, like a compass. Where does it close the triangle? ${cnt}`;}
+  else if(sw.closed===sw.orig){st.className='';st.textContent=sw.sols.length>1?`Closed! This is your original triangle. The gold dashed outline shows another place side ${stick} can close. Swing it there!`:`Closed! This is your original triangle. Swing all the way around: this time side ${stick} closes the triangle in only one place.`;}
+  else if(sw.t==='SSA'){const L0=dist(sw.sols[sw.orig],sw.A),L1=dist(sw.sols[sw.closed],sw.A);
+    st.className='changed';st.textContent=`Closed in a new spot! Every locked part still matches, but side ${free} is now ${L1.toFixed(1)} instead of ${L0.toFixed(1)}. A different triangle!`;}
+  else{st.className='same';st.textContent='Closed again! This one is a flipped copy of your original: same sides, same angles. It is congruent.';}
+  document.getElementById('pattern').innerHTML=`Swing mode: <b>${patternString()}</b>. <span style="font-weight:400">Click <strong>Drag mode</strong> to keep the triangle shown.</span>`;}
+
+
+draw();
+})();
+</script>
+</body>
+</html>
