@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Card proofs</title>
+<meta name="claude:search" content="A two-column proof practice game using colored number cards. Students start from a Given card, tap cards from their hand to build Statements, pick the rule that justifies each one, and reach the Prove card. Level 1 uses every card, Level 2 adds distractor cards that aren't needed, and Level 3 adds a Wild Draw 4. Every Check gives row-by-row feedback and compares the proof to the shortest one, and New proof deals an endless supply of puzzles at three levels, some with a Wild Draw 4 card.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@500;700&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday classroom practice, a little playful
+   IDEA a card table: the Given and Prove cards dealt face up, your hand below, the proof written like a worksheet
+   PICTURE the live two-column proof with real-looking cards in it
+   COLOUR school purple ground band, white/near-black body, gold accent, the four card colours
+   TYPE Lexend for headings and card faces, Atkinson Hyperlegible for text
+   LAYOUT laptop: cards + rules left, proof right; phone: Given/Prove, hand, proof, rules */
+:root{color-scheme:light dark;--bg:light-dark(#f7f4fb,#16111e);--ink:light-dark(#1e1728,#f1ecf7);--soft:light-dark(#5d5270,#b9aecb);--panel:light-dark(#ffffff,#211a2c);--line:light-dark(#d8cfe6,#3b3049);--purple:#4b2683;--gold:#f0b400;--goldsoft:light-dark(#fff3cc,#3a2f0c);--ok:light-dark(#157a3a,#62d48d);--oksoft:light-dark(#e3f5e9,#14321f);--bad:light-dark(#bd2229,#ff8a8f);--badsoft:light-dark(#fde6e7,#3a1619);--R:#d7261e;--Y:#f2c200;--G:#2f9a2a;--B:#1159c4}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.5 "Atkinson Hyperlegible",Verdana,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+.band{padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.top{background:var(--purple);color:#fff;padding-block:22px 20px;margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 22px)}
+.topin{max-width:1240px;margin:auto;display:flex;flex-wrap:wrap;gap:14px 28px;align-items:end;justify-content:space-between}
+h1{font:700 clamp(32px,5vw,46px)/1.05 Lexend,Verdana,sans-serif;letter-spacing:-.02em;margin:0}
+.top p{margin:6px 0 0;max-width:56ch;color:#e6dcf5}
+.ctrls{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.seg{display:flex;background:rgba(255,255,255,.12);border-radius:12px;padding:4px}
+.seg button{border:0;background:none;color:#fff;padding:8px 14px;border-radius:9px;min-height:40px;font-weight:700}
+.seg button.on{background:var(--gold);color:#1e1728}
+.new{background:#fff;color:var(--purple);border:0;border-radius:12px;padding:10px 18px;font-weight:700;min-height:44px}
+.count{font:700 15px Lexend,sans-serif;color:var(--gold);white-space:nowrap}
+.seg button{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;line-height:1.15;padding:6px 14px}
+.ck{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#1f9d4a;color:#fff;font-size:14px;line-height:1;box-shadow:0 0 0 2px #fff}
+.prog{font-size:13px;opacity:.8;font-weight:500}
+main{max-width:1240px;margin:auto;padding-block:24px 40px;display:grid;gap:24px}
+@media(min-width:900px){main{grid-template-columns:minmax(0,5fr) minmax(0,7fr);align-items:start}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px}
+h2{font:700 19px Lexend,sans-serif;margin:0 0 10px}
+.gp{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.gp>div{display:flex;gap:12px;align-items:center}
+.gp b{display:block;font:700 15px Lexend,sans-serif;color:var(--soft)}
+.gp span{font-weight:700;font-size:18px}
+.hand{display:flex;flex-wrap:wrap;gap:10px;min-height:100px;align-items:center}
+.cardbtn{border:0;padding:0;background:none;border-radius:11px;transition:transform .15s}
+.cardbtn:hover,.cardbtn:focus-visible{transform:translateY(-6px)}
+.cardbtn:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.cardbtn.hint{animation:pulse 1s ease-in-out 3;outline:4px solid var(--gold);outline-offset:3px}
+@keyframes pulse{50%{transform:translateY(-10px)}}
+@media(prefers-reduced-motion:reduce){.cardbtn{transition:none}.cardbtn.hint{animation:none}}
+.tip{color:var(--soft);font-size:15px;margin:10px 0 0}
+.empty{color:var(--soft);font-style:italic}
+.card{--w:64px;--k:var(--R);width:var(--w);height:calc(var(--w)*1.5);border-radius:calc(var(--w)*.15);background:var(--k);border:calc(var(--w)*.05) solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.35),0 3px 6px rgba(0,0,0,.18);position:relative;display:grid;place-items:center;flex:none;font-family:Lexend,sans-serif;color:#fff}
+.card .ov{width:80%;height:62%;background:#fff;border-radius:50%;transform:rotate(-25deg);display:grid;place-items:center}
+.card .ov b{transform:rotate(25deg);color:var(--k);font-size:calc(var(--w)*.42);font-weight:700;line-height:1;-webkit-text-stroke:calc(var(--w)*.022) #1a1a1a;paint-order:stroke fill}
+.card .cn{position:absolute;font-size:calc(var(--w)*.2);font-weight:700;line-height:1;text-shadow:0 0 2px rgba(0,0,0,.5)}
+.card .c1{top:5%;left:9%}.card .c2{bottom:5%;right:9%;transform:rotate(180deg)}
+.card.Red{--k:var(--R)}.card.Yellow{--k:var(--Y)}.card.Green{--k:var(--G)}.card.Blue{--k:var(--B)}
+.card.wild{--k:#1a1a1a}
+.card.wild .ov{background:conic-gradient(var(--R) 0 25%,var(--B) 0 50%,var(--Y) 0 75%,var(--G) 0)}
+.card.wild .ov b{color:#fff;font-size:calc(var(--w)*.36);-webkit-text-stroke:calc(var(--w)*.04) #1a1a1a}
+.card.mini{--w:38px}.card.mini .cn{display:none}
+.card.wc{box-shadow:0 0 0 3px var(--ring),0 3px 6px rgba(0,0,0,.18)}
+.rules ol{margin:6px 0 0;padding-left:22px}.rules li{margin:4px 0}
+.rules p{margin:0}
+.tblw{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th{font:700 15px Lexend,sans-serif;text-align:left;padding:8px;border-bottom:2px solid var(--ink)}
+td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+td:first-child{width:2.2em;font:700 16px Lexend,sans-serif;color:var(--soft);padding-top:18px}
+th:nth-child(2){width:42%}
+.st{display:flex;gap:10px;align-items:center}
+.st span{font-weight:700}
+.x{margin-left:auto;border:1px solid var(--line);background:none;border-radius:8px;width:34px;height:34px;color:var(--soft);font-size:20px;line-height:1;flex:none}
+.x:hover{color:var(--bad);border-color:var(--bad)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1.5px solid var(--line);background:var(--panel);border-radius:999px;padding:6px 12px;min-height:38px;font-size:15px;text-align:left}
+.chip:hover{border-color:var(--purple)}
+.chip.on{background:var(--purple);border-color:var(--purple);color:#fff;font-weight:700}
+.chip.fixed{cursor:default}
+.wpick{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;font-size:14px;color:var(--soft)}
+.dot{width:32px;height:32px;border-radius:50%;border:3px solid var(--panel);box-shadow:0 0 0 1.5px var(--line)}
+.dot.on{box-shadow:0 0 0 3px var(--ink)}
+tr.ok td{background:var(--oksoft)}
+tr.bad td{background:var(--badsoft)}
+.mark{font-weight:700;margin-left:4px}
+tr.ok .mark{color:var(--ok)}tr.bad .mark{color:var(--bad)}
+.err{color:var(--bad);font-size:15px;margin:8px 0 0;font-weight:700}
+tr.ph td{color:var(--soft);font-style:italic}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.btn{border:0;border-radius:12px;padding:10px 20px;min-height:46px;font-weight:700;background:var(--purple);color:#fff}
+.btn.alt{background:none;border:1.5px solid var(--line);color:var(--ink)}
+.btn.gold{background:var(--gold);color:#1e1728}
+#msg{margin-top:14px;border-radius:12px;padding:0 16px}
+#msg:not(:empty){padding:12px 16px}
+#msg.good{background:var(--oksoft);color:var(--ok)}
+#msg.warn{background:var(--goldsoft)}
+#msg p{margin:0 0 8px}#msg p:last-child{margin:0}
+#msg strong{font:700 20px Lexend,sans-serif}
+@media(max-width:600px){.gp>div{flex-direction:column;align-items:flex-start;gap:6px}td,th{padding:8px 4px}.st{flex-wrap:wrap}.chip{font-size:14px;padding:5px 10px}}
+</style>
+</head>
+<body>
+<header class="band top">
+  <div class="topin">
+    <div>
+      <h1>Card proofs</h1>
+      <p>Start with the Given card and reach the Prove card, giving the rule for each card you play.</p>
+    </div>
+    <div class="ctrls">
+      <div class="seg" role="group" aria-label="Level">
+        <button data-level="1">Level 1</button><button data-level="2">Level 2</button><button data-level="3">Level 3</button>
+      </div>
+      <button class="new" id="newBtn">New proof</button>
+      <span class="count" id="count"></span>
+    </div>
+  </div>
+</header>
+<main class="band">
+  <section style="display:grid;gap:18px">
+    <div class="panel"><div class="gp" id="gp"></div></div>
+    <div class="panel">
+      <h2>Your hand</h2>
+      <div class="hand" id="hand"></div>
+      <p class="tip" id="handTip">Tap a card to add it as the next statement.</p>
+    </div>
+    <div class="panel rules">
+      <h2>Rules of the game</h2>
+      <p>You may play a card that…</p>
+      <ol><li>is the <b>same color</b> as the card before it</li><li>has the <b>same number or symbol</b> as the card before it</li><li>is a <b>Wild Draw 4</b>, but only when you have no card of the matching color. It changes the color to any color you choose.</li></ol>
+      <p class="tip" id="disTip">You won't need every card. Like in a real proof, some statements can be true but not needed.</p>
+    </div>
+  </section>
+  <section class="panel">
+    <h2>Proof</h2>
+    <div class="tblw"><table>
+      <thead><tr><th>#</th><th>Statements</th><th>Reasons</th></tr></thead>
+      <tbody id="proof"></tbody>
+    </table></div>
+    <div class="actions">
+      <button class="btn" id="checkBtn">Check proof</button>
+      <button class="btn alt" id="hintBtn">Hint</button>
+      <button class="btn alt" id="clearBtn">Start over</button>
+    </div>
+    <div id="msg" aria-live="polite"></div>
+  </section>
+</main>
+<script>
+{
+const COLORS=['Red','Yellow','Green','Blue'];
+const VALUES=['0','1','2','3','4','5','6','7','8','9','Skip','Reverse','+2'];
+const FACE={Skip:'⊘',Reverse:'⇄','+2':'+2'};
+const VNAME={Skip:'Skip',Reverse:'Reverse','+2':'Draw 2'};
+const REASONS=[['color','Same color'],['number','Same number or symbol'],['wild','Wild Draw 4 changes color']];
+const rnd=n=>Math.floor(Math.random()*n);
+const pick=a=>a[rnd(a.length)];
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+const id=c=>c.w?'W':c.c+'|'+c.v;
+const name=c=>c.w?'Wild Draw 4':c.c+' '+(VNAME[c.v]||c.v);
+const $=s=>document.querySelector(s);
+const GOAL=4;
+let S={level:1,done:{1:0,2:0,3:0}};
+try{const d=JSON.parse(localStorage.getItem('cardProofsLevels')||'null');if(d)S.done={...S.done,...d};S.level=+localStorage.getItem('cardProofsLevel')||1}catch(e){}
+
+function cardHTML(c,mini,wc){
+  if(c.w)return `<div class="card wild${mini?' mini':''}${wc?' wc':''}" style="${wc?'--ring:var(--'+wc[0]+')':''}" aria-hidden="true"><span class="cn c1">+4</span><span class="ov"><b>+4</b></span><span class="cn c2">+4</span></div>`;
+  const f=FACE[c.v]||c.v;
+  return `<div class="card ${c.c}${mini?' mini':''}" aria-hidden="true"><span class="cn c1">${f}</span><span class="ov"><b>${f}</b></span><span class="cn c2">${f}</span></div>`;
+}
+function reasonFor(top,c){if(c.w)return 'wild';if(top.c===c.c)return 'color';if(top.v!=null&&top.v===c.v)return 'number';return null}
+
+// Wild Draw 4: legal only when no other card in hand matches the current color
+const canWild=(cards,top,keys)=>!keys.some(k=>!cards[k].w&&cards[k].c===top.c);
+function solve(cards,prove,top,keys,maxLen){
+  const out=new Map(),pid=id(prove);
+  const dfs=(top,rem,ord)=>{
+    if(ord.length&&id(cards[ord[ord.length-1]])===pid){out.set(ord.join(','),ord);return}
+    if(ord.length>=maxLen)return;
+    rem.forEach((k,i)=>{
+      const c=cards[k],r=rem.filter((_,j)=>j!==i);
+      if(c.w){if(canWild(cards,top,rem))COLORS.forEach(nc=>dfs({c:nc,v:null},r,ord.concat(k)));return}
+      if(reasonFor(top,c))dfs({...c},r,ord.concat(k));
+    });
+  };
+  dfs(top,keys,[]);
+  return [...out.values()];
+}
+// all shortest proofs (empty if none)
+function shortest(cards,prove,top,keys){
+  for(let L=1;L<=keys.length;L++){const s=solve(cards,prove,top,keys,L);if(s.length)return s}
+  return [];
+}
+function gen(level,nPlay){
+  const nDis=level===1?0:level===2?2:3;
+  const useWild=level===3;
+  for(let t=0;t<400;t++){
+    const used=new Set(),given={c:pick(COLORS),v:pick(VALUES)};used.add(id(given));
+    let top={...given},pre=null,last=null,ok=true,ban=null;const seq=[];
+    const wildPos=useWild?1+rnd(nPlay-2):-1;
+    for(let i=0;i<nPlay;i++){
+      if(i===wildPos){pre=top;ban=top.c;top={c:pick(COLORS.filter(c=>c!==top.c)),v:null};seq.push({w:true});last='wild';continue}
+      const kind=top.v==null?'color':last==='color'?(Math.random()<.7?'number':'color'):last==='number'?(Math.random()<.7?'color':'number'):pick(['color','number']);
+      const opts=kind==='color'?VALUES.filter(v=>!used.has(top.c+'|'+v)&&!(pre&&v===pre.v)).map(v=>({c:top.c,v})):COLORS.filter(c=>c!==top.c&&c!==ban&&!used.has(c+'|'+top.v)).map(c=>({c,v:top.v}));
+      if(!opts.length){ok=false;break}
+      const c=pick(opts);used.add(id(c));seq.push(c);top={...c};last=kind;pre=null;
+    }
+    const prove=seq[seq.length-1];
+    if(!ok||reasonFor(given,prove))continue;
+    // distractors: true-looking cards that match something in the chain but aren't needed
+    const anchors=[given,...seq.slice(0,-1).filter(c=>!c.w)];const dis=[];
+    for(let d=0;d<nDis&&ok;d++){
+      const a=pick(anchors);
+      const opts=(Math.random()<.5&&a.c!==ban?VALUES.filter(v=>!used.has(a.c+'|'+v)).map(v=>({c:a.c,v})):COLORS.filter(c=>c!==ban&&!used.has(c+'|'+a.v)).map(c=>({c,v:a.v})));
+      if(!opts.length){ok=false;break}
+      const c=pick(opts);used.add(id(c));dis.push(c);
+    }
+    if(!ok)continue;
+    const cards=seq.concat(dis);
+    const sols=solve(cards,prove,{...given},cards.map((_,i)=>i),nPlay);
+    if(!sols.length||sols.some(s=>s.length<nPlay))continue;
+    return {given,prove,cards,min:nPlay,best:new Set(sols.map(s=>s.join(',')))};
+  }
+}
+const played=()=>S.rows.map(r=>r.k);
+const handKeys=()=>S.order.filter(k=>!played().includes(k));
+const topOf=r=>{const c=S.cards[r.k];return c.w?(r.wc?{c:r.wc,v:null}:null):{...c}};
+const rowName=r=>{const c=S.cards[r.k];return c.w?'Wild Draw 4 → '+(r.wc||'?'):name(c)};
+const isProve=k=>id(S.cards[k])===id(S.prove);
+
+function newPuzzle(){
+  const nPlay=S.level===1?3:S.level===2?4:5+rnd(2);
+  let p,tries=0;while(!(p=gen(S.level,tries++<20?nPlay:5)));
+  Object.assign(S,p,{order:shuffle(p.cards.map((_,i)=>i)),rows:[],checked:false,found:new Set(),counted:false,hint:null});
+  setMsg('');render();
+}
+function setMsg(html,cls){const m=$('#msg');m.className=cls||'';m.innerHTML=html}
+
+function render(){
+  document.querySelectorAll('[data-level]').forEach(b=>{const L=+b.dataset.level,d=S.done[L];b.classList.toggle('on',L===S.level);b.innerHTML=`Level ${L} `+(d>=GOAL?'<span class="ck" aria-label="complete">✓</span>':`<span class="prog">${d}/${GOAL}</span>`)});
+  const d=S.done[S.level];
+  $('#count').textContent=d>=GOAL?`Level ${S.level} complete! (${d} proofs)`:`Level ${S.level}: ${d} of ${GOAL} proofs done`;
+  $('#handTip').textContent=S.level===1?'Tap a card to add it as the next statement. You will use every card.':'Tap a card to add it as the next statement. Some cards are distractors you won\'t need.';
+  $('#disTip').hidden=S.level===1;
+  $('#gp').innerHTML=`<div>${cardHTML(S.given)}<p style="margin:0"><b>Given</b><span>${name(S.given)}</span></p></div><div>${cardHTML(S.prove)}<p style="margin:0"><b>Prove</b><span>${name(S.prove)}</span></p></div>`;
+  const hk=handKeys(),ended=S.rows.some(r=>isProve(r.k));
+  $('#hand').innerHTML=hk.length?hk.map(k=>`<button class="cardbtn${S.hint===k?' hint':''}" data-play="${k}" aria-label="Play ${name(S.cards[k])}">${cardHTML(S.cards[k])}</button>`).join(''):'<span class="empty">No cards left.</span>';
+  let h=`<tr><td>1</td><td><div class="st">${cardHTML(S.given,1)}<span>${name(S.given)}</span></div></td><td><span class="chip on fixed">Given</span></td></tr>`;
+  S.rows.forEach((r,i)=>{
+    const c=S.cards[r.k],cls=S.checked?(r.err?'bad':'ok'):'';
+    h+=`<tr class="${cls}"><td>${i+2}${S.checked?`<span class="mark">${r.err?'✗':'✓'}</span>`:''}</td><td><div class="st">${cardHTML(c,1,r.wc)}<span>${rowName(r)}</span><button class="x" data-del="${i}" aria-label="Remove statement ${i+2}">×</button></div>`+
+      (c.w?`<div class="wpick">Changes to:${COLORS.map(col=>`<button class="dot${r.wc===col?' on':''}" style="background:var(--${col[0]})" data-wc="${i}" data-col="${col}" aria-label="${col}"></button>`).join('')}</div>`:'')+
+      `</td><td><div class="chips">${REASONS.map(([k,t])=>`<button class="chip${r.reason===k?' on':''}" data-r="${i}" data-k="${k}">${t}</button>`).join('')}</div>${S.checked&&r.err?`<p class="err">${r.err}</p>`:''}</td></tr>`;
+  });
+  if(hk.length&&!ended)h+=`<tr class="ph"><td>${S.rows.length+2}</td><td colspan="2">Tap a card in your hand for the next statement.</td></tr>`;
+  $('#proof').innerHTML=h;
+}
+
+// returns an error string for row i (cards-only check, ignoring reason when cardsOnly)
+function rowError(i,prev,prevName,cardsOnly){
+  const r=S.rows[i],c=S.cards[r.k];
+  if(S.rows.slice(0,i).some(x=>isProve(x.k)))return 'The proof already ended when you played the Prove card.';
+  if(!prev)return 'Choose the color for the Wild Draw 4 above first.';
+  const need=reasonFor(prev,c);
+  if(!need)return `${name(c)} can't be played on ${prevName}. They don't share a color or a number/symbol.`;
+  if(c.w){
+    const rem=S.order.filter(k=>!S.rows.slice(0,i).some(x=>x.k===k));
+    const other=rem.find(k=>!S.cards[k].w&&S.cards[k].c===prev.c);
+    if(other!=null)return `You can only play a Wild Draw 4 when you have no ${prev.c.toLowerCase()} cards. ${name(S.cards[other])} is still in your hand.`;
+    if(!r.wc)return 'Choose the color the Wild Draw 4 changes to.';
+  }
+  if(cardsOnly)return null;
+  if(!r.reason)return 'Choose a reason.';
+  if(r.reason!==need)return "This card can be played here, but that isn't the rule that allows it.";
+  return null;
+}
+function check(){
+  let prev={...S.given},prevName=name(S.given),good=true;
+  S.rows.forEach((r,i)=>{r.err=rowError(i,prev,prevName,false);if(r.err)good=false;prev=topOf(r);prevName=rowName(r)});
+  S.checked=true;S.hint=null;
+  const last=S.rows[S.rows.length-1],notes=[];
+  if(!last||!isProve(last.k))notes.push(`Keep going. A proof isn't finished until you play the Prove card, ${name(S.prove)}.`);
+  if(good&&!notes.length){
+    const key=played().join(','),n=S.rows.length;
+    let prog='';
+    if(n===S.min&&!S.counted){S.counted=true;const L=S.level;S.done[L]++;try{localStorage.setItem('cardProofsLevels',JSON.stringify(S.done))}catch(e){}
+      prog=S.done[L]===GOAL?`<p><strong>Level ${L} complete!</strong> You earned the green check. ${L<3?`Try Level ${L+1} next.`:''}</p>`:S.done[L]<GOAL?`<p>Level ${L}: ${S.done[L]} of ${GOAL} proofs done.</p>`:'';}
+    render();
+    if(n===S.min){
+      S.found.add(key);
+      const k=S.found.size,K=S.best.size;
+      const more=k<K?`<button class="btn gold" id="againBtn">Find another way</button>`:'';
+      setMsg(`<p><strong>Proved!</strong></p><p>${S.level===1?`${n} steps, using every card.`:`${n} steps, the shortest possible proof. You left out every card that wasn't needed.`}</p>${K>1?`<p>There are ${K} ${S.level===1?'different':'shortest'} proofs for this one. You've found ${k}.${k>=K?' You found them all!':''}</p>`:''}${prog}<div class="actions" style="margin-top:4px">${more}<button class="btn" id="nextBtn">Next proof</button></div>`,'good');
+    }else{
+      setMsg(`<p><strong>Proved!</strong></p><p>Your proof works, but it uses ${n} steps. Some of your statements weren't needed: the shortest proof uses only ${S.min}. Find it to count this proof toward your ${GOAL}.</p><div class="actions" style="margin-top:4px"><button class="btn gold" id="againBtn">Try for the shortest</button><button class="btn" id="nextBtn">Next proof</button></div>`,'good');
+    }
+    return;
+  }
+  const bad=S.rows.filter(r=>r.err).length;
+  if(bad)notes.unshift(`${bad} statement${bad>1?'s need':' needs'} fixing. Look for the ✗.`);
+  render();setMsg(notes.map(t=>`<p>${t}</p>`).join(''),'warn');
+}
+
+function hint(){
+  S.checked=false;S.hint=null;
+  let prev={...S.given},prevName=name(S.given);
+  for(let i=0;i<S.rows.length;i++){
+    const e=rowError(i,prev,prevName,true);
+    if(e){render();return setMsg(`<p>Statement ${i+2}: ${e}</p>`,'warn')}
+    prev=topOf(S.rows[i]);prevName=rowName(S.rows[i]);
+  }
+  if(S.rows.some(r=>isProve(r.k))){render();return setMsg('<p>You reached the Prove card. Press Check proof.</p>','warn')}
+  const best=shortest(S.cards,S.prove,prev,handKeys());
+  if(!best.length){render();return setMsg("<p>There's no way to reach the Prove card from here. Remove a statement or two and try a different card.</p>",'warn')}
+  S.hint=pick(best)[0];
+  render();setMsg(`<p>Try playing the glowing card next. Which rule lets you play it?</p>`,'warn');
+}
+
+document.addEventListener('click',e=>{
+  const t=e.target.closest('button');if(!t)return;
+  const d=t.dataset;
+  if(d.level){S.level=+d.level;try{localStorage.setItem('cardProofsLevel',S.level)}catch(e){}newPuzzle();return}
+  if(t.id==='newBtn'||t.id==='nextBtn'){newPuzzle();return}
+  if(t.id==='againBtn'){S.rows=[];S.order=shuffle(S.order);S.checked=false;S.hint=null;setMsg('<p>Cleared. Find another shortest proof that reaches the Prove card.</p>','warn');render();return}
+  if(t.id==='checkBtn'){check();return}
+  if(t.id==='hintBtn'){hint();return}
+  if(t.id==='clearBtn'){S.rows=[];S.checked=false;S.hint=null;setMsg('');render();return}
+  if(d.play!=null){if(S.rows.some(r=>isProve(r.k))){setMsg('<p>Your proof already reached the Prove card. Press Check proof, or remove a statement first.</p>','warn');return}S.rows.push({k:+d.play,reason:null,wc:null});S.hint=null}
+  else if(d.del!=null)S.rows.splice(+d.del,1);
+  else if(d.r!=null)S.rows[+d.r].reason=d.k;
+  else if(d.wc!=null)S.rows[+d.wc].wc=d.col;
+  else return;
+  S.checked=false;setMsg('');render();
+});
+newPuzzle();
+}
+</script>
+</body>
+</html>
