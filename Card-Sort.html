@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Card sort: Given, Statement, Reason</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@500;700&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#f7f4fb;--ink:#1e1728;--soft:#5d5270;--line:#d8cfe6;--purple:#4b2683;--gold:#f0b400;--st:#fff3cc;--stl:#d9a300;--re:#ece2fa;--rel:#9a7cc9;--ok:#157a3a;--oks:#e3f5e9;--bad:#bd2229;--bads:#fde6e7}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.35 "Atkinson Hyperlegible",Verdana,sans-serif}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--purple);outline-offset:2px}
+header{background:var(--purple);color:#fff;padding:12px max(2.5vw,14px);display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;justify-content:space-between}
+header :focus-visible{outline-color:#fff}
+h1{font:700 26px/1.1 Lexend,Verdana,sans-serif;margin:0}
+nav{display:flex;flex-wrap:wrap;gap:4px;background:rgba(255,255,255,.12);border-radius:12px;padding:4px}
+nav button{border:0;background:none;color:#fff;padding:6px 13px;border-radius:9px;min-height:44px;font-weight:700}
+nav button.on{background:var(--gold);color:var(--ink)}
+main{max-width:1500px;margin:auto;padding:14px max(2.5vw,14px) 40px}
+.bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:12px}
+.bar p{margin:0;flex:1 1 320px}
+.btn{border:0;border-radius:11px;padding:8px 18px;min-height:44px;font-weight:700;background:var(--purple);color:#fff}
+.btn.alt{background:#fff;border:1.5px solid var(--line);color:var(--ink)}
+.play{display:grid;grid-template-columns:minmax(0,1fr) minmax(410px,31%);gap:18px;align-items:start}
+.heads,.row{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr) minmax(0,1.15fr);gap:10px}
+.heads{font:700 15px Lexend,sans-serif;color:var(--purple);margin-bottom:6px}
+.set{margin-bottom:10px}
+.given{background:#fff;border:1.5px solid var(--purple);border-radius:12px;display:grid;grid-template-columns:152px 1fr;align-items:center;gap:8px;padding:6px 12px 6px 6px;min-height:112px}
+.given svg{width:100%;display:block}
+svg.dg{stroke:var(--ink);stroke-width:2;fill:none;stroke-linecap:round}
+svg.dg text{stroke:none;fill:var(--ink);font:19px "Atkinson Hyperlegible",Verdana,sans-serif;text-anchor:middle;dominant-baseline:central}
+.slot{border:2px dashed #a99bc0;border-radius:12px;background:transparent;display:flex;align-items:stretch;min-height:112px;padding:0;width:100%;color:var(--soft);text-align:center;justify-content:center}
+.slot>span{align-self:center;padding:6px}
+.slot.can{border-color:var(--purple);background:#fff}
+.slot.over{background:#e6dcf5;border-style:solid}
+.card{border-radius:11px;border:1.5px solid;padding:8px 10px;min-height:58px;width:100%;display:flex;align-items:center;justify-content:center;text-align:center;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.card.s{background:var(--st);border-color:var(--stl);font-weight:700}
+.card.r{background:var(--re);border-color:var(--rel)}
+.card.sel{box-shadow:0 0 0 4px var(--purple)}
+.row .card{min-height:112px;flex-direction:column;gap:4px}
+.card.good{background:var(--oks);border:2px solid var(--ok);cursor:default}
+.card.wrong{background:var(--bads);border:2px solid var(--bad)}
+.mk{font:700 14px Lexend,sans-serif}.good .mk{color:var(--ok)}.wrong .mk{color:var(--bad)}
+.fb{margin:5px 2px 0;font-size:16px;color:var(--bad);font-weight:700}
+.nw{white-space:nowrap}.ov{text-decoration:overline;text-decoration-thickness:1.5px}
+.tray{position:sticky;top:10px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;max-height:calc(100vh - 20px);overflow:auto}
+.tray.over{border-color:var(--purple)}
+.cols{display:grid;grid-template-columns:1.25fr 1fr;gap:10px}
+.cols h2{font:700 15px Lexend,sans-serif;color:var(--purple);margin:0 0 8px}
+.cols .card{margin-bottom:8px;font-size:16px;padding:8px 6px}.cols .card.s{font-size:15px}
+.none{color:var(--soft);margin:0}
+.ghost{position:fixed;z-index:9;pointer-events:none;margin:0;opacity:.95;box-shadow:0 8px 20px rgba(30,23,40,.3)}
+#msg:not(:empty){background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:12px 16px;margin-bottom:12px}
+#msg.win:not(:empty){background:var(--oks);border-color:var(--ok)}
+#msg p{margin:0 0 8px}#msg p:last-child{margin:0}
+.mem{max-width:820px;margin:10px auto}
+.mem .given{grid-template-columns:minmax(150px,280px) 1fr;font-size:22px;padding:14px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}
+.two .card,.two .blank{min-height:120px;font-size:20px;flex-direction:column}
+.blank{border:2px dashed #a99bc0;border-radius:12px;display:grid;place-items:center;text-align:center;padding:10px;color:var(--soft)}
+.acts{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+@media(max-width:1270px){.play{grid-template-columns:1fr}.tray{top:auto;bottom:0;max-height:42vh;order:2;box-shadow:0 -6px 18px rgba(30,23,40,.14)}}
+@media(max-width:800px){.heads{display:none}.row{grid-template-columns:1fr 1fr}.row .given{grid-column:1/-1}.mem .given{grid-template-columns:1fr}.mem .given svg{max-width:260px}}
+@media(max-width:480px){.row .card.s,.cols .card.s{font-size:13px}.row .card{padding:8px 4px}.cols{grid-template-columns:1.1fr 1fr}.tray{padding:8px}}
+</style>
+</head>
+<body>
+<header><h1>Card sort</h1><nav id="nav" aria-label="Rounds"></nav></header>
+<main><div id="app"></div></main>
+<script>
+{
+const L=(a,b,c,d)=>`<path d="M${a} ${b}L${c} ${d}"/>`;
+const T=(x,y,t)=>`<text x="${x}" y="${y}">${t}</text>`;
+const K=(a,b,c,d)=>{const x=(a+c)/2,y=(b+d)/2,n=Math.hypot(c-a,d-b),u=-(d-b)/n*6,v=(c-a)/n*6;return L(x-u,y-v,x+u,y+v)};
+const Q=(x,y,sx,sy)=>`<path d="M${x+10*sx} ${y}v${10*sy}h${-10*sx}"/>`;
+const TRI=L(100,22,52,98)+L(100,22,148,98)+L(52,98,148,98)+T(100,10,'A')+T(38,104,'B')+T(162,104,'C');
+const CROSS=L(28,60,172,60)+L(100,10,100,110);
+const LM=T(14,60,'L')+T(187,60,'M')+T(88,74,'J')+T(114,12,'A')+T(114,108,'B');
+const ANG=L(25,82,175,82)+L(100,82,155,38)+T(25,100,'A')+T(100,100,'B')+T(175,100,'C')+T(168,34,'D');
+// ~AB~ = overline, {..} = never breaks across lines
+const SETS={
+1:{g:'∠1 and ∠2 are vertical angles',s:'{∠1 ≅ ∠2}',r:'Vertical angles {are ≅}',h:'How do vertical angles compare to each other?',alt:'Two lines cross. Angles 1 and 2 are across from each other.',d:L(30,30,170,90)+L(30,90,170,30)+T(60,60,1)+T(140,60,2)},
+2:{g:'In △ABC, {~AB~ ≅ ~AC~}',s:'△ABC is an isosceles triangle',r:'An isosceles triangle has {2 ≅ sides}',h:'The Given is about sides. What kind of triangle is it?',alt:'Triangle ABC with matching tick marks on AB and AC.',d:TRI+K(100,22,52,98)+K(100,22,148,98)},
+3:{g:'~AD~ is the median drawn from A to ~BC~ in △ABC',s:'D is the midpoint of ~BC~',r:'Medians create a midpoint',h:'A median starts at a vertex. Where does it land?',alt:'Triangle ABC with segment AD drawn to side BC.',d:L(135,24,30,96)+L(135,24,160,96)+L(30,96,160,96)+L(135,24,95,96)+T(143,12,'A')+T(17,98,'B')+T(173,98,'C')+T(95,111,'D')},
+4:{g:'∠ABD and ∠CBD are supplementary angles',s:'{m∠ABD + m∠CBD = 180°}',r:'Supplementary angles sum to 180°',h:'What does "supplementary" tell you about the measures?',alt:'Straight line ABC with ray BD above it.',d:ANG},
+5:{g:'Triangle ABC is a right triangle',s:'∠B is a right angle',r:'Right triangles have {1 right ∠}',h:'What must every right triangle have?',alt:'Triangle ABC with a right angle mark at B.',d:L(65,96,65,22)+L(65,96,140,96)+L(65,22,140,96)+Q(65,96,1,-1)+T(55,12,'A')+T(52,104,'B')+T(154,104,'C')},
+6:{g:'{~AB~ ⊥ ~LM~} at J',s:'∠1 is a right angle',r:'⊥ lines form right angles',h:'What does the symbol ⊥ tell you about the angles?',alt:'AB and LM cross at J with a right angle mark. Angle 1 is between JA and JM.',d:CROSS+LM+Q(100,60,1,-1)+T(128,40,1)},
+7:{g:'~AB~ bisects ~XY~ at M',s:'{XM ≅ YM}',r:'A segment bisector cuts a segment into {2 ≅ segments}',h:'Which segment gets cut, and what does the cutting?',alt:'AB crosses XY at M. XM and MY have matching tick marks.',d:L(30,50,170,74)+L(78,14,122,110)+K(30,50,100,62)+K(100,62,170,74)+T(17,48,'X')+T(183,76,'Y')+T(114,51,'M')+T(65,14,'A')+T(136,108,'B')},
+8:{g:'ABC is a straight line',s:'∠1 and ∠2 are a linear pair',r:'2 adjacent angles on a line form a linear pair',h:'The two angles share a side and sit on one line. What is that pair called?',alt:'Straight line ABC with ray BD. Angle 1 is ABD and angle 2 is DBC.',d:ANG+T(78,66,1)+T(140,69,2)},
+9:{g:'~BD~ bisects ∠ABC',s:'{∠1 ≅ ∠2}',r:'An angle bisector cuts an angle into {2 ≅ ∠s}',h:'What is being bisected here, a segment or an angle?',alt:'Angle ABC with ray BD inside it, making angles 1 and 2.',d:L(60,98,105,20)+L(60,98,150,48)+L(60,98,165,98)+T(94,66,1)+T(118,83,2)+T(116,12,'A')+T(163,45,'D')+T(179,99,'C')+T(47,104,'B')},
+10:{g:'In △ABC, {∠B ≅ ∠C}',s:'△ABC is an isosceles triangle',r:'Base angles of an isosceles triangle {are ≅}',h:'The Given is about angles. What kind of triangle is it?',alt:'Triangle ABC with matching angle marks at B and C.',d:TRI+'<path d="M69 98A17 17 0 0 0 61 83.6M131 98A17 17 0 0 1 139 83.6"/>'},
+11:{g:'∠ABD and ∠CBD are complementary angles',s:'{m∠1 + m∠2 = 90°}',r:'Complementary angles sum to 90°',h:'What does "complementary" tell you about the measures?',alt:'Right angle ABC with ray BD inside it, making angles 1 and 2.',d:L(65,96,65,20)+L(65,96,160,96)+L(65,96,145,53)+Q(65,96,1,-1)+T(92,56,1)+T(130,81,2)+T(52,20,'A')+T(52,104,'B')+T(174,97,'C')+T(158,49,'D')},
+12:{g:'~AB~ is the perpendicular bisector of ~LM~ at J',s:'{∠AJL is a right ∠;} {LJ ≅ MJ}',r:'⊥ lines form right ∠s; a segment bisector cuts a segment into {2 ≅ parts}',h:'"Perpendicular bisector" is two ideas in one. Did you use both?',alt:'AB crosses LM at J with a right angle mark. LJ and JM have matching tick marks.',d:CROSS+LM+Q(100,60,1,-1)+K(28,60,100,60)+K(100,60,172,60)},
+13:{g:'~PR~ is the altitude to ~AT~ in △PAT',s:'{~PR~ ⊥ ~AT~}',r:'Altitudes form ⊥ lines',h:'How does an altitude meet the opposite side?',alt:'Triangle PAT with segment PR drawn to side AT and a right angle mark at R.',d:L(125,24,40,90)+L(125,24,165,90)+L(40,90,165,90)+L(125,24,125,90)+Q(125,90,1,-1)+T(125,11,'P')+T(26,92,'A')+T(179,92,'T')+T(125,106,'R')},
+14:{g:'Triangle ABC is equilateral',s:'{AB ≅ AC ≅ BC} {∠A ≅ ∠B ≅ ∠C}',r:'An equilateral triangle has {3 ≅ sides} and {3 ≅ angles}',h:'How many parts match in an equilateral triangle?',alt:'Triangle ABC with matching tick marks on all three sides.',d:TRI+K(100,22,52,98)+K(100,22,148,98)+K(52,98,148,98)},
+15:{g:'∠1 and ∠2 are right angles',s:'{∠1 ≅ ∠2}',r:'All right angles {are ≅}',h:'Every right angle measures 90°. What does that say about any two of them?',alt:'Two perpendicular lines with right angle marks in angles 1 and 2.',d:CROSS+Q(100,60,1,-1)+Q(100,60,-1,-1)+T(68,34,1)+T(132,34,2)},
+16:{g:'M is the midpoint of ~ST~',s:'{SM ≅ TM}',r:'A midpoint cuts a segment into {2 ≅ parts}',h:'What does a midpoint do to its segment?',alt:'Segment ST with point M in the middle and matching tick marks on SM and MT.',d:L(30,64,170,64)+K(30,64,100,64)+K(100,64,170,64)+'<circle cx="100" cy="64" r="4" fill="currentColor"/>'+T(30,42,'S')+T(100,42,'M')+T(170,42,'T')}
+};
+const ROUNDS={
+1:{ids:[4,8,11,9],q:'Two diagrams in this round look almost the same: a line with one ray. What in each Given told you which statement to write?'},
+2:{ids:[1,15,6,12],q:'Perpendicular lines and a perpendicular bisector look almost the same. What does the bisector tell you that ⊥ alone does not?'},
+3:{ids:[16,7,3,13],q:'Three of these Givens tell you a segment is cut in half. Which one does not, and how can you tell?'},
+4:{ids:[2,10,14,5],q:'Two Givens led to the same statement, △ABC is an isosceles triangle. What was different about them?'},
+all:{ids:Object.keys(SETS).map(Number),q:'Which Given was the hardest to match? What will help you remember it?'}
+};
+const NAMES={1:'Round 1',2:'Round 2',3:'Round 3',4:'Round 4',all:'All 16',mem:'From memory'};
+const KEYS=['1','2','3','4','all','mem'];
+const $=s=>document.querySelector(s),app=$('#app');
+const fmt=t=>t.replace(/\{([^}]*)\}/g,'<span class="nw">$1</span>').replace(/~([^~]*)~/g,'<span class="ov">$1</span>');
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const given=id=>`<div class="given"><svg class="dg" viewBox="0 0 200 120" role="img" aria-label="${SETS[id].alt}">${SETS[id].d}</svg><div>${fmt(SETS[id].g)}</div></div>`;
+let done={};try{done=JSON.parse(localStorage.getItem('cardSortDone2')||'{}')||{}}catch(e){}
+const save=()=>{try{localStorage.setItem('cardSortDone2',JSON.stringify(done))}catch(e){}};
+let mode='1',G={},sel=null,M=null;
+const okS=(row,c)=>SETS[row].s===SETS[c].s;   // twin statement cards are interchangeable
+
+function start(m){mode=m;sel=null;
+  if(m==='mem')M={q:shuf(ROUNDS.all.ids),show:false,got:0};
+  else if(!G[m])deal(m);
+  render();scrollTo(0,0)}
+function deal(m){const ids=ROUNDS[m].ids;G[m]={rows:shuf(ids),s:shuf(ids),r:shuf(ids),at:{s:{},r:{}},ok:{},mark:{},first:{},msg:'',win:false}}
+
+function nav(){$('#nav').innerHTML=KEYS.map(k=>`<button data-mode="${k}" class="${k===mode?'on':''}" ${k===mode?'aria-current="true"':''}>${NAMES[k]}${done[k]?' <span aria-label="done">✓</span>':''}</button>`).join('')}
+function cardH(t,c,g,row){
+  const locked=row!=null&&g.ok[row],mk=row!=null&&!locked&&g.mark[row]?g.mark[row][t]:null,cls=locked||mk===true?'good':mk===false?'wrong':'';
+  return `<div role="button" tabindex="${locked?-1:0}" class="card ${t} ${cls}${sel&&sel.t===t&&sel.c===c?' sel':''}" ${locked?'':`data-t="${t}" data-c="${c}"`} data-f="${t}${c}">${cls?`<span class="mk">${cls==='good'?'✓':'✗ Try again'}</span>`:''}<span>${fmt(SETS[c][t])}</span></div>`}
+function render(){
+  const f=document.activeElement&&document.activeElement.dataset?document.activeElement.dataset.f:null,ts=$('.tray')?$('.tray').scrollTop:0;
+  nav();mode==='mem'?mem():sortView();
+  if($('.tray'))$('.tray').scrollTop=ts;
+  if(f){const e=document.querySelector(`[data-f="${f}"]`);if(e)e.focus({preventScroll:true})}
+}
+function sortView(){
+  const g=G[mode],used=t=>Object.values(g.at[t]);
+  const slot=(row,t)=>{const c=g.at[t][row];return c!=null?`<div data-slot="${t}" data-row="${row}" style="display:flex">${cardH(t,c,g,row)}</div>`:`<button class="slot${sel&&sel.t===t?' can':''}" data-slot="${t}" data-row="${row}" data-f="slot${t}${row}"><span>${t==='s'?'Statement':'Reason'}</span></button>`};
+  const left=t=>g[t].filter(c=>!used(t).includes(c)).map(c=>cardH(t,c,g)).join('')||'<p class="none">All placed.</p>';
+  app.innerHTML=`<div class="bar"><p>Give each diagram the statement it lets you write and the reason that backs it up. Tap a card, then tap a space. With a mouse, you can drag.</p><button class="btn" id="check" data-f="check">Check</button><button class="btn alt" id="again" data-f="again">Start over</button></div>
+  <div id="msg" class="${g.win?'win':''}" aria-live="polite">${g.msg}</div>
+  <div class="play"><section aria-label="Sets"><div class="heads"><span>Given</span><span>Statement</span><span>Reason</span></div>
+  ${g.rows.map(id=>`<div class="set"><div class="row">${given(id)}${slot(id,'s')}${slot(id,'r')}</div>${g.mark[id]&&g.mark[id].txt&&!g.ok[id]?`<p class="fb">${g.mark[id].txt}</p>`:''}</div>`).join('')}</section>
+  <aside class="tray" data-tray aria-label="Cards to place"><div class="cols"><div><h2>Statements</h2>${left('s')}</div><div><h2>Reasons</h2>${left('r')}</div></div></aside></div>`;
+}
+function place(t,c,row){
+  const g=G[mode];if(g.ok[row])return;
+  const from=Object.keys(g.at[t]).find(k=>g.at[t][k]===c),old=g.at[t][row];
+  if(from!=null){if(+from===+row){sel=null;return render()}
+    delete g.at[t][from];delete g.mark[from];if(old!=null)g.at[t][from]=old}
+  g.at[t][row]=c;delete g.mark[row];g.msg='';sel=null;render()}
+function back(t,c){const g=G[mode],k=Object.keys(g.at[t]).find(k=>g.at[t][k]===c);if(k!=null){delete g.at[t][k];delete g.mark[k]}sel=null;render()}
+function check(){
+  const g=G[mode];sel=null;
+  const open=g.rows.filter(i=>!g.ok[i]),full=open.filter(i=>g.at.s[i]!=null&&g.at.r[i]!=null);
+  if(!full.length){if(!g.win)g.msg='<p>Fill in both spaces for at least one diagram, then check.</p>';return render()}
+  let right=0;
+  full.forEach(i=>{const s=g.at.s[i],r=g.at.r[i],a=okS(i,s),b=r===i;
+    if(!(i in g.first))g.first[i]=a&&b;
+    if(a&&b){g.ok[i]=true;delete g.mark[i];right++;return}
+    const pair=!a&&!b&&okS(r,s);
+    g.mark[i]={s:a,r:b,txt:(pair?'Those two cards go together, but not with this Given. ':a?'The statement works. Now find the reason that starts from this Given. ':b?'The reason works. What statement does it let you write? ':'')+SETS[i].h}});
+  const n=g.rows.length,k=g.rows.filter(i=>g.ok[i]).length;
+  if(k===n){g.win=true;done[mode]=1;save();
+    const ft=g.rows.filter(i=>g.first[i]).length,nx=KEYS[KEYS.indexOf(mode)+1];
+    g.msg=`<p><b>All ${n} sets matched.</b> ${ft} of ${n} right on the first check.</p><p><b>Explain it to a partner:</b> ${ROUNDS[mode].q}</p><button class="btn" data-mode="${nx}">Go to ${NAMES[nx]}</button>`;
+  }else g.msg=`<p><b>${k} of ${n} sets matched.</b>${right<full.length?' Look for the ✗, then move those cards and check again.':' Keep going.'}</p>`;
+  render();if(g.win)scrollTo(0,0)}
+
+function mem(){
+  if(!M.q.length){done.mem=1;save();nav();
+    app.innerHTML='<div class="mem"><h2>You know all 16.</h2><p>Every statement and reason came from memory.</p><button class="btn" data-mode="mem">Go again</button></div>';return}
+  const id=M.q[0],S=SETS[id];
+  app.innerHTML=`<div class="mem"><p>Say the statement and the reason out loud or write them down. Then flip the cards. <b>${M.got} of 16 done.</b></p>${given(id)}
+  <div class="two">${M.show?`<div class="card s">${`<span>${fmt(S.s)}</span>`}</div><div class="card r"><span>${fmt(S.r)}</span></div>`:'<div class="blank">Statement?</div><div class="blank">Reason?</div>'}</div>
+  <div class="acts">${M.show?'<button class="btn" id="got">I had both</button><button class="btn alt" id="not">Not yet, show it again later</button>':'<button class="btn" id="flip">Flip the cards</button>'}</div></div>`}
+
+let drag=null,skip=false;
+document.addEventListener('click',e=>{
+  if(skip){skip=false;return}
+  const b=e.target.closest('[data-mode]');if(b)return start(b.dataset.mode);
+  const id=(e.target.closest('button')||{}).id;
+  if(id==='check')return check();
+  if(id==='again'){deal(mode);sel=null;return render()}
+  if(id==='flip'){M.show=true;render();return $('#got').focus()}
+  if(id==='got'||id==='not'){const c=M.q.shift();if(id==='got')M.got++;else M.q.splice(Math.min(4,M.q.length),0,c);M.show=false;render();const n=$('#flip');if(n)n.focus();return}
+  if(mode==='mem')return;
+  const card=e.target.closest('[data-c]'),slot=e.target.closest('[data-slot]');
+  if(sel&&slot&&slot.dataset.slot===sel.t&&!(card&&+card.dataset.c===sel.c))return place(sel.t,sel.c,slot.dataset.row);
+  if(card){const t=card.dataset.t,c=+card.dataset.c;
+    if(sel&&sel.t===t&&sel.c===c)return slot?back(t,c):(sel=null,render());
+    sel={t,c};return render()}
+  if(slot&&sel){G[mode].msg=`<p>That card is a ${sel.t==='s'?'statement':'reason'}. Put it in a ${sel.t==='s'?'Statement':'Reason'} space.</p>`;return render()}
+  if(e.target.closest('[data-tray]')&&sel)back(sel.t,sel.c);
+});
+document.addEventListener('keydown',e=>{const c=e.target.closest&&e.target.closest('.card[data-c]');if(c&&(e.key==='Enter'||e.key===' ')){e.preventDefault();c.click()}});
+// mouse or trackpad drags; fingers tap, so touch still scrolls the page
+document.addEventListener('pointerdown',e=>{skip=false;const c=e.target.closest('.card[data-c]');if(!c||e.pointerType==='touch'||e.button)return;drag={el:c,t:c.dataset.t,c:+c.dataset.c,x:e.clientX,y:e.clientY}});
+const under=e=>document.elementFromPoint(e.clientX,e.clientY);
+document.addEventListener('pointermove',e=>{
+  if(!drag)return;
+  if(!drag.g){if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)return;
+    const r=drag.el.getBoundingClientRect(),g=drag.el.cloneNode(true);g.classList.add('ghost');g.classList.remove('sel');g.removeAttribute('data-f');g.style.width=r.width+'px';g.style.minHeight=r.height+'px';
+    drag.dx=drag.x-r.left;drag.dy=drag.y-r.top;document.body.append(g);drag.g=g;drag.el.style.opacity=.3;
+    document.querySelectorAll(`.slot[data-slot=${drag.t}]`).forEach(s=>s.classList.add('can'))}
+  drag.g.style.left=e.clientX-drag.dx+'px';drag.g.style.top=e.clientY-drag.dy+'px';
+  drag.v=e.clientY<70?-12:e.clientY>innerHeight-70?12:0;
+  if(drag.v&&!drag.raf){const go=()=>{if(drag&&drag.v){scrollBy(0,drag.v);drag.raf=requestAnimationFrame(go)}else if(drag)drag.raf=0};drag.raf=requestAnimationFrame(go)}
+  document.querySelectorAll('.over').forEach(x=>x.classList.remove('over'));
+  const u=under(e),s=u&&u.closest(`.slot[data-slot=${drag.t}]`);if(s)s.classList.add('over')});
+document.addEventListener('pointerup',e=>{
+  if(!drag)return;const d=drag;drag=null;if(!d.g)return;d.g.remove();skip=true;setTimeout(()=>skip=false,50);
+  const u=under(e),s=u&&u.closest('[data-slot]');
+  if(s&&s.dataset.slot===d.t&&!G[mode].ok[s.dataset.row])return place(d.t,d.c,s.dataset.row);
+  if(u&&u.closest('[data-tray]'))return back(d.t,d.c);
+  sel=null;render()});
+document.addEventListener('pointercancel',()=>{if(drag){if(drag.g)drag.g.remove();drag=null;render()}});
+start('1');
+}
+</script>
+</body>
+</html>
